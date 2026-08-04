@@ -39,7 +39,7 @@ Self-improving meta-loop that collects execution traces, analyzes them, generate
 | **Improvement application** | Applies approved proposals: deactivates old prompt/rubric version, inserts new version; upserts tool configs | `src/analytics/improver.py` |
 | **Hill-climbing orchestrator** | Interval-based counter triggers analysis cycle on flush: fetch traces → analyze → generate improvements → store proposals | `src/analytics/hill_climber.py` |
 | **Startup seeding** | Idempotent version 1 seeding of prompts (5 nodes) and rubrics (5 criteria) on first run | `src/analytics/seed.py` |
-| **Graph tracing wrappers** | `_wrap_node_with_tracing()` wraps all 8 pipeline nodes; `collect_trace_node()` is a terminal node reached from all end paths | `src/agents/graph.py` |
+| **Graph tracing wrappers** | `_wrap_node_with_tracing()` wraps all 8 pipeline nodes; `collect_trace_node()` and `reflect_node()` are terminal nodes reached from all end paths | `src/agents/graph.py` |
 | **Lifespan wiring** | FastAPI lifespan initializes `TraceCollector` + `HillClimber`, wires flush callback, flushes remaining traces on shutdown | `src/api/app.py` |
 | **Database schema** | 5 new tables: `agent_traces`, `harness_improvements`, `prompt_versions`, `rubric_versions`, `tool_configs` | `infrastructure/cockroachdb/migrations/013_loop_engineering.sql` |
 
@@ -181,7 +181,7 @@ React 19 + TypeScript + Vite 8 + TailwindCSS 4 SPA with Clerk auth.
 | Feature | Description | Location |
 |---------|-------------|----------|
 | Command-line ingestion | `python -m src.cli.draftly 'question' --org-id <id>` | `src/cli/draftly.py` |
-| Full pipeline invocation | Compiles graph with checkpointer, runs all 8 nodes | `src/cli/draftly.py` |
+| Full pipeline invocation | Compiles graph with checkpointer, runs all 10 nodes | `src/cli/draftly.py` |
 
 ---
 

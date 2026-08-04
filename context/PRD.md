@@ -2,12 +2,12 @@
 
 ## Project Scope
 
-Draftly is an autonomous documentation engineering platform that transforms support conversations into production-ready documentation using AI agents, CockroachDB, and AWS. It ingests threads from Slack, Discord, GitHub, and CLI, runs them through a rubric-graded LangGraph pipeline (9 nodes with tracing) with human-in-the-loop review, publishes documentation back to the originating platform, and self-improves via a hill-climbing meta-loop that analyzes execution traces to optimize prompts, rubrics, and tools.
+Draftly is an autonomous documentation engineering platform that transforms support conversations into production-ready documentation using AI agents, CockroachDB, and AWS. It ingests threads from Slack, Discord, GitHub, and CLI, runs them through a rubric-graded LangGraph pipeline (10 nodes with tracing) with human-in-the-loop review, publishes documentation back to the originating platform, and self-improves via a hill-climbing meta-loop that analyzes execution traces to optimize prompts, rubrics, and tools.
 
 ## MVP Features
 
 ### Core Pipeline
-- LangGraph 9-node state machine (8 pipeline nodes + collect_trace terminal) with node-level timing wrappers and conditional routing
+- LangGraph 10-node state machine (8 pipeline nodes + collect_trace and reflect terminals) with node-level timing wrappers and conditional routing
 - Rubric-based evaluation with up to 3 iterative LLM-as-a-judge grading passes
 - Automated ingestion from Slack, Discord, GitHub (via GitHub App webhooks), and CLI
 - Question classification (simple / moderate / complex) driving research depth

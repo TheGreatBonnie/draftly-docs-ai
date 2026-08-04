@@ -18,7 +18,7 @@
                               │
                               ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
-│                  LangGraph State Machine (9 nodes + tracing)             │
+│                  LangGraph State Machine (10 nodes + tracing)             │
 │                                                                          │
 │  ┌────────┐  ┌────────┐  ┌────────┐  ┌────────┐  ┌────────┐            │
 │  │ Ingest │─▶│Memory  │─▶│Research│─▶│Synthe- │─▶│Write   │            │
@@ -140,7 +140,7 @@
 ## Component Architecture
 
 ### Agents (`src/agents/`)
-- `graph.py` — LangGraph state machine (`build_hybrid_graph()`, 9 nodes + node tracing wrappers)
+- `graph.py` — LangGraph state machine (`build_hybrid_graph()`, 10 nodes + node tracing wrappers)
 - `state.py` — `DocumentationState(TypedDict)` with 33 fields
 - `rubrics.py` — 3 rubric definitions (DOCUMENTATION, RESEARCH, SYNTHESIS)
 - `nodes/` — Pipeline node implementations:
