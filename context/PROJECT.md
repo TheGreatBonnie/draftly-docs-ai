@@ -1,35 +1,70 @@
-project.md — What is Draftly?
+# Draftly Project Context
 
-This is the identity/context file.
+## Project Name
+Draftly
 
-It should answer:
+## Project Type
+Autonomous documentation engineering platform.
 
-What is Draftly?
-What problem does it solve?
-Who uses it?
-What are its goals?
-What are its major capabilities?
-What is in/out of scope?
+## Purpose
+Draftly transforms conversations and technical issues from developer support
+channels into production-ready documentation. Draftly continuously learns from
+support interactions, documentation, agent evaluations, and human feedback to
+improve the quality of generated documentation and support responses.
 
-For example:
+## Problem
+Technical teams repeatedly answer the same questions across Slack, Discord,
+GitHub issues, and other developer support channels. Important technical
+knowledge becomes fragmented across support conversations, GitHub issues,
+existing documentation, previous incident discussions, human responses, and
+agent-generated documentation. Draftly turns this fragmented support knowledge
+into structured, reviewable, and continuously improving documentation.
 
-Draftly is an autonomous documentation engineering platform.
+## Primary Data Sources
+Draftly may ingest: Slack, Discord, GitHub issues, existing documentation,
+documentation repositories, historical support conversations, human reviewer
+feedback, and previous agent runs.
 
-It monitors:
+## Core Capabilities
+Draftly should be able to:
+1. Detect recurring technical questions.
+2. Research questions using authoritative sources.
+3. Retrieve relevant existing documentation.
+4. Identify documentation gaps.
+5. Generate documentation drafts.
+6. Review generated documentation.
+7. Request human approval when required.
+8. Publish approved documentation.
+9. Respond to support questions using verified knowledge.
+10. Store useful knowledge in persistent memory.
+11. Evaluate agent behavior using DeepEval.
+12. Learn from production failures and evaluation results.
 
-- Slack
-- Discord
-- GitHub
+## Primary Objective
+Convert developer support knowledge into accurate, useful, reviewable, and
+continuously improving documentation.
 
-It identifies recurring support questions and technical issues,
-researches relevant information, generates documentation,
-requests human review, and publishes approved documentation.
+## Agent Philosophy
+Draftly is not expected to be perfect before deployment. Draftly follows an
+Agent Development Lifecycle (ADLC): Build → Test → Deploy → Monitor → Learn →
+Build. DeepEval is the ground-truth evaluation system for the agent
+development feedback loop (see context/ADLC.md and context/EVALUATION.md).
 
-Primary objective:
-Turn support knowledge into continuously improving documentation.
+## Non-Goals
+Draftly should not:
+- Publish high-impact documentation without required approval.
+- Treat generated content as authoritative without verification.
+- Modify evaluation thresholds merely to make tests pass.
+- Delete failing evaluation cases to hide regressions.
+- Treat production deployment as the end of development.
 
-This file should remain relatively stable.
+## Core Technology Direction
+Draftly uses: a LangGraph StateGraph orchestrated pipeline with specialized
+nodes (research, synthesize, write, review, human review, publish, reflect),
+DeepEval, CockroachDB, vector search, persistent agent memory,
+human-in-the-loop review, and production tracing and evaluation.
 
-Think:
-
-"What is Draftly?"
+## Reliability Principle
+Every meaningful production failure should become a candidate evaluation case
+or regression test. The system should become more reliable through repeated
+ADLC cycles.

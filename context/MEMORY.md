@@ -1,6 +1,6 @@
 # Using CockroachDB as the Agentic App Persistent Memory Layer for an Autonomous Documentation Engineering Platform
 
-Your autonomous documentation engineering platform transforms support conversations from **Slack, Discord, GitHub Issues, and the CLI** into production-ready documentation using a **9-node LangGraph workflow**. Unlike traditional Retrieval-Augmented Generation (RAG) systems that only retrieve documents, your platform continuously **learns** from every documentation run. Every interaction, execution trace, generated document, reviewer decision, and reflection becomes part of the system's long-term memory.
+Your autonomous documentation engineering platform transforms support conversations from **Slack, Discord, GitHub Issues, and the CLI** into production-ready documentation using a **10-node LangGraph workflow**. Unlike traditional Retrieval-Augmented Generation (RAG) systems that only retrieve documents, your platform continuously **learns** from every documentation run. Every interaction, execution trace, generated document, reviewer decision, and reflection becomes part of the system's long-term memory.
 
 In this architecture, **CockroachDB is not merely the operational database**—it is the **persistent cognitive memory layer** for the entire agentic application.
 
@@ -62,6 +62,11 @@ Distributed Vector Indexing          Cloud Managed MCP Server
  Long-Term Memory                    Observability
 ```
 
+> The real graph (`agent/src/agents/graph.py`) has 10 traced nodes: ingest,
+> memory_retrieve, research, synthesize, write_docs, ai_review, human_review,
+> publish, collect_trace, and reflect. The numbered pipeline above is a
+> conceptual view, not the node list.
+
 ---
 
 # Agentic Memory Design
@@ -107,7 +112,7 @@ Unlike conversations, semantic memories evolve slowly and are updated as product
 
 ## Episodic Memory
 
-Every execution of the 9-node LangGraph workflow becomes an episode.
+Every execution of the 10-node LangGraph workflow becomes an episode.
 
 Each episode records:
 
@@ -178,6 +183,39 @@ Future documentation can reference:
 
 ---
 
+# Memory Quality
+
+Not every agent observation should become long-term memory.
+
+Persist information when it is:
+
+- Reusable.
+- Relevant beyond the current task.
+- Reliable.
+- Actionable.
+- Supported by authoritative evidence.
+
+Avoid storing transient reasoning that has no future value.
+
+---
+
+# Memory and Evaluation
+
+Evaluation failures may identify knowledge gaps or retrieval failures.
+
+Validated failure patterns may become:
+
+- Evaluation cases.
+- Regression tests.
+- Knowledge entries.
+
+See context/EVALUATION.md for how failure patterns enter the evaluation dataset.
+
+However, evaluation failures must not automatically become authoritative
+knowledge without validation (see context/decisions/002-cockroachdb-memory.md).
+
+---
+
 # Distributed Vector Indexing
 
 Traditional RAG architectures introduce a second system dedicated to vector search.
@@ -201,6 +239,11 @@ Synchronization
 This architecture creates synchronization delays and operational complexity.
 
 CockroachDB Distributed Vector Indexing eliminates this split by storing structured data and vector embeddings together.
+
+In the Draftly codebase this is provided by `AsyncCockroachDBVectorStore` from
+`langchain_cockroachdb` (`src/memory/vector_store.py`), which stores embeddings
+in the `embeddings` table alongside their structured metadata (`org_id`,
+`content_type`, `content_id`, `workflow_id` — migration 016).
 
 ## What Gets Embedded?
 
@@ -278,7 +321,7 @@ Rather than injecting hundreds of conversations, the LLM receives only the most 
 
 # Reflection-Driven Learning
 
-The ninth LangGraph node is responsible for continuous improvement.
+The `reflect` node (the final LangGraph node) is responsible for continuous improvement.
 
 Example reflection:
 
@@ -307,6 +350,13 @@ The platform therefore improves itself after every completed run.
 ---
 
 # Using the Cloud Managed MCP Server
+
+> **Status: aspirational / planned.** No CockroachDB Cloud MCP server is
+> implemented in the repository yet — the only MCP code today is the inbound
+> Slack MCP integration (`src/integrations/slack_mcp.py`). Current retrieval
+> uses `AsyncCockroachDBVectorStore` from `langchain_cockroachdb`
+> (`src/memory/vector_store.py`). The sections below describe the intended
+> capability.
 
 While Distributed Vector Indexing enables retrieval, the **Cloud Managed MCP Server enables agents to inspect, analyze, and understand persistent memory**.
 
@@ -404,6 +454,24 @@ Future Retrieval
 Every completed workflow expands the platform's knowledge.
 
 ---
+
+# Real Implementation
+
+The memory layer is implemented across `agent/src/memory/`:
+
+| Domain | Module(s) | Key tables |
+|--------|-----------|------------|
+| Episodic memory | `episodic.py`, `episodes.py` | `episodes`, `support_threads` |
+| Organizational memory | `organizational.py`, `organizations.py` | `organizations` |
+| Reviewer memory | `reviewer.py`, `reviewers.py` | `reviewers`, `review_sessions` |
+| Reflections | `reflections.py` | `reflections`, `memory_links` |
+| Consolidation | `consolidation.py` | `memory_links`, `agent_memory` |
+| Procedural memory | `procedural.py` | `agent_memory` |
+| Vector store | `vector_store.py` | `embeddings`, `documentation` |
+| Trace data | `collect_trace` node | `agent_trace_nodes`, `agent_traces`, `evaluation_results` |
+
+The schema lives in `agent/infrastructure/cockroachdb/schema.sql` with
+migrations `001–017` in `agent/infrastructure/cockroachdb/migrations/`.
 
 # Best Practices
 

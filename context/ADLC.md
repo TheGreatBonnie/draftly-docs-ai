@@ -4,7 +4,7 @@
 
 Draftly follows the Agent Development Lifecycle (ADLC) to continuously improve agent reliability through a cycle of Build, Test, Deploy, and Monitor.
 
-Unlike traditional deterministic software, Draftly is non-deterministic. It receives unbounded natural-language support conversations and relies on LLM reasoning, retrieval, tools, subagents, and generated content. Therefore, pre-deployment testing cannot guarantee correct behavior for every possible production scenario.
+Unlike traditional deterministic software, Draftly is non-deterministic. It receives unbounded natural-language support conversations and relies on LLM reasoning, retrieval, tools, graph nodes, and generated content. Therefore, pre-deployment testing cannot guarantee correct behavior for every possible production scenario.
 
 Draftly treats production behavior as a source of learning.
 
@@ -29,6 +29,26 @@ Governance spans the entire lifecycle.
 
 ---
 
+## DeepEval Ground Truth
+
+DeepEval is the ground-truth evaluation system for Draftly's agent development
+feedback loop (see context/decisions/003-deepeval-ground-truth.md).
+
+DeepEval is not merely a final validation step: the coding agent uses DeepEval
+results — metric scores, reason strings, and traces — to determine which
+application behavior should be improved next.
+
+The standard evaluation command is:
+
+```bash
+deepeval test run tests/evals/test_draftly.py
+```
+
+Operational detail, thresholds, the iteration record format, and the framework
+integration live in context/EVALUATION.md.
+
+---
+
 # 1. Build
 
 The Build stage defines and improves Draftly's behavior.
@@ -37,7 +57,7 @@ The Build stage defines and improves Draftly's behavior.
 
 - Agent instructions
 - System prompts
-- Subagent prompts
+- Node prompts
 - Model configuration
 - Tool definitions
 - Tool permissions
@@ -76,7 +96,7 @@ Context retrieval
         ↓
 Agent reasoning
         ↓
-Subagent execution
+Node execution
         ↓
 Tool calls
         ↓
@@ -125,7 +145,7 @@ Draftly should be evaluated for:
 - Hallucination resistance
 - Instruction following
 - Tool-use correctness
-- Subagent coordination
+- Node coordination
 - Support response quality
 - Human-review acceptance
 
@@ -154,6 +174,71 @@ Compare against baseline
 ```
 
 A fix is not complete until the original failure is covered by an automated or human-verified evaluation case.
+
+## Inspect
+
+After running the evaluation suite, the coding agent inspects:
+
+- Metric scores (per-metric and per-case).
+- Pass/fail results against thresholds.
+- Reason strings for failing test cases.
+- Failing test cases.
+- Relevant spans and traces.
+
+---
+
+## Agent Iteration Loop
+
+DeepEval drives the coding agent's improvement loop within the Build and Test
+stages. Each round is limited to the smallest appropriate application change.
+
+### Diagnose
+
+The coding agent must determine:
+
+1. What behavior failed?
+2. Which metric detected it?
+3. Which test case exposed it?
+4. Which span or component contributed to the failure?
+5. What is the likely root cause?
+6. What is the smallest application change likely to fix it?
+
+### Modify
+
+The coding agent should modify the application rather than the evaluation
+whenever the evaluation correctly represents intended behavior.
+
+Preferred changes are small and scoped.
+
+### Verify
+
+After modifying the application:
+
+1. Re-run the same evaluation suite.
+2. Compare before and after scores.
+3. Confirm the target metric improved.
+4. Confirm other important metrics did not regress.
+
+### Prohibited Optimization
+
+The coding agent must not:
+
+- Lower thresholds to make tests pass.
+- Delete failing goldens.
+- Disable metrics because they expose failures.
+- Modify expected behavior solely to improve scores.
+- Remove regression cases without justification.
+
+### Iteration & Completion
+
+The default iteration count is five rounds unless otherwise specified.
+
+An iteration is successful when the intended failure improves without causing
+unacceptable regressions. The goal is not to achieve perfect scores by
+manipulating evaluation — the goal is to improve Draftly's actual behavior.
+
+The round format, thresholds, and the iteration record are defined in
+context/EVALUATION.md and context/decisions/003-deepeval-ground-truth.md.
 
 ---
 
@@ -212,7 +297,7 @@ Monitor:
 
 - Failed agent runs
 - Failed tool calls
-- Subagent failures
+- Node failures
 - Excessive agent iterations
 - Latency
 - Token usage
@@ -239,7 +324,7 @@ Production traces should make it possible to answer:
 - What context did Draftly retrieve?
 - What sources were used?
 - Which tools were called?
-- Which subagents executed?
+- Which nodes executed?
 - What did the tools return?
 - What documentation was generated?
 - Why did Draftly make the decision?
@@ -333,7 +418,7 @@ Draftly must control how support conversations, GitHub issues, documentation, an
 
 ## Tool Governance
 
-Agents and subagents must only have access to the tools required for their responsibilities.
+Graph nodes must only have access to the tools required for their responsibilities.
 
 ## Human-in-the-Loop Governance
 
@@ -371,7 +456,7 @@ Important agent actions should be traceable so that reviewers can determine:
 - What happened
 - Which context was used
 - Which tools were called
-- Which agent/subagent performed the action
+- Which node performed the action
 - Which version was deployed
 - What human decisions occurred
 

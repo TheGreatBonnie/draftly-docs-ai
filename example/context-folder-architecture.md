@@ -243,7 +243,6 @@ GitHub ──────┘
                     ↓
                Agent Changes
 ```
-````
 
 ## Agent Architecture
 
@@ -324,7 +323,6 @@ The architecture must allow agent behavior to be:
 3. Diagnosed.
 4. Changed.
 5. Re-evaluated.
-
 ````
 
 ---
@@ -507,7 +505,7 @@ Evaluation should consider both:
 
 - End-to-end agent behavior.
 - Individual agent/subagent spans.
-````
+```
 
 ---
 
@@ -546,7 +544,6 @@ Support Response
       ↓
 Memory + Evaluation
 ```
-````
 
 ## Step 1: Ingestion
 
@@ -643,7 +640,6 @@ The Deep Agent may decide how to accomplish a task while respecting:
 - Governance rules.
 - Evaluation requirements.
 - Completion conditions.
-
 ````
 
 ---
@@ -800,7 +796,7 @@ Agents must not use tools outside their permissions.
 
 Publishing and external communication tools should have stricter
 permissions than read-only research tools.
-````
+```
 
 ---
 
@@ -888,7 +884,6 @@ CockroachDB
     ↓
 Future Retrieval
 ```
-````
 
 ## Memory Quality
 
@@ -936,7 +931,6 @@ Retrieval should prioritize:
 - Authority.
 - Product/version compatibility.
 - Task relevance.
-
 ````
 
 ---
@@ -945,7 +939,7 @@ Retrieval should prioritize:
 
 This is the **lifecycle policy**.
 
-```markdown
+````markdown
 # Draftly Agent Development Lifecycle
 
 ## Purpose
@@ -1066,7 +1060,6 @@ Change Application
 Run Eval Again
    ↓
 Compare
-````
 
 ## Completion
 
@@ -1076,7 +1069,7 @@ causing unacceptable regressions.
 The goal is not to achieve perfect scores by manipulating evaluation.
 
 The goal is to improve Draftly's actual behavior.
-
+```
 ````
 
 ---
@@ -1085,7 +1078,7 @@ The goal is to improve Draftly's actual behavior.
 
 This is the most important DeepEval-specific file.
 
-```markdown
+````markdown
 # Draftly Evaluation Context
 
 ## Purpose
@@ -1115,6 +1108,7 @@ Diagnosis
 Application Change
       ↓
 Re-evaluation
+```
 ````
 
 ## Framework Integration
@@ -1312,15 +1306,13 @@ Regression:
 No significant regressions detected.
 ```
 
-````
-
 ---
 
 # 9. `context/observability.md`
 
 This explains how traces are used as **diagnostic evidence**.
 
-```markdown
+````markdown
 # Draftly Observability Context
 
 ## Purpose
@@ -1351,6 +1343,7 @@ Agent Run
 │       └── LLM
 │
 └── Final Response
+```
 ````
 
 ## Trace Evidence
