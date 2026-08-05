@@ -99,7 +99,7 @@ WITH archived AS (
                      WHERE v.memory_id = am.id), 0) + 1,
            am.value, am.source, am.confidence
     FROM agent_memory am
-    WHERE am.org_id = $1 AND am.key = $2
+    WHERE am.org_id = $1 AND am.key = $3
     RETURNING memory_id
 ), upserted AS (
     INSERT INTO agent_memory
