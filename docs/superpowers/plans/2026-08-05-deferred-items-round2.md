@@ -1,10 +1,11 @@
 # Deferred Items Round 2 — Implementation Plan (TDD)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 ## ⚠️ Execution status & pivots (2026-08-05)
 
-- **Status: In Progress — 0/13 tasks complete.** Spec: `docs/superpowers/specs/2026-08-05-deferred-items-round2-design.md` (committed `47eafda`).
+- **Status: DONE — 13/13 tasks complete.** Spec: `docs/superpowers/specs/2026-08-05-deferred-items-round2-design.md` (committed `47eafda`).
+- **Final state:** agent `master` merged `feat/deferred-round2` (`--no-ff`, merge commit `1fb8613`), pushed; frontend `main` fast-forwarded `cdab219 → 073ebd0`, pushed. Root repo: plan committed, submodule pointers updated, `master` pushed.
 - **Baseline:** round-1 merged to `agent` `master` @ `9851f1f` (405 tests passing), frontend `main` @ `cdab219`. 28 pre-existing ruff errors live in untouched test files (`tests/memory/test_organizational.py`, `test_reflections.py`, `test_consolidation.py`, `tests/api/test_memory_routes.py` — baseline from round 1, do NOT "fix" them); 1 pre-existing mypy error at `src/integrations/slack_mcp.py:47`.
 - **Conventions (from round 1):**
   - TDD: write failing test → run to confirm FAIL → implement → run to confirm PASS → commit per task. Work on a fresh branch `feat/deferred-round2` off `agent` `master`.
@@ -14,6 +15,12 @@
 - **Pivots (known, baked into tasks):**
   1. `store_reflection` / `link_episode_reflection` / `increment_reflection_frequency` have no `conn` param today and reflect.py is NOT transactional — Task 8 adds `conn` params (default `None`, behavior unchanged) so consolidation can be atomic without touching reflect.py.
   2. Round-1 plan note "store_reflection + link_episode_reflection in one transaction()" was aspirational; this plan actually implements it.
+- **Pivots (hit during execution):**
+  1. **Live cluster was missing migration 016 entirely** (drift: MIGRATIONS.md logged it applied Aug 2, but `embeddings` had no promoted columns and no domain tables). Task 7's live apply of 019 failed (`column "e.org_id" does not exist`); per human approval, applied 016 first (backfilled 390 embeddings rows, created domain tables), then 019 (0 orphans, `org_id NOT NULL`). Cluster now matches code + MIGRATIONS.md.
+  2. **Task 10 plan text had test bugs**: the batching test's `transaction` patch needed `return_value=AsyncMock()` (bare `AsyncMock()` call returns a coroutine); the provider/model test needed `return_value=(ConsolidationOutput(), "")` on the LLM mock (unpacking a default mock raises); the assertion `"4." in calls[2]` was unsatisfiable — `_build_prompt` numbers per-batch, so it's `"0. Lesson 4" in calls[2]` (consistent with bounds-checked `batch[idx]` linking); and `if not isinstance(parsed, ConsolidationOutput)` replaces `if parsed is None` for mypy (behavior-identical).
+  3. **Task 12 gate caught a real-DB test**: `test_consolidate_uses_llm_model_and_requesty_provider` (plan's text) did not mock `transaction`, so the empty `ConsolidationOutput()` path opened a REAL transaction — passed standalone, failed in the full suite (`ConnectionDoesNotExistError`). Fixed by adding the `transaction` mock (commit `d45104c`); full suite then 444 passed.
+  4. **`feat/deferred-round2` contained 8 pre-existing commits** not in this plan (metrics endpoints `20532c2`, ADLC monitor `a88bfef`, escalated support_thread status `1c56aac` incl. migration 020, trace persistence `825d482`, plus `129f929`, `4c18811`, `916759b`, `616aee5`). Per human approval, merged the entire branch (not just the 13 tasks) — agent merge commit `1fb8613`. Same for frontend `feat/adlc-monitor-metrics` (contained monitor UI work) — fast-forwarded into `main` per human approval.
+  5. **Task 10 review follow-ups (non-blocking, not implemented):** deduped episodes are never retired from the candidate set (`NOT EXISTS` filters by episode; dedupe path creates no `memory_links` row, so deduped episodes re-fetch on every cycle — frequency inflation + token cost); no test pins mid-batch rollback (rollback inherited from asyncpg).
 
 **Goal:** Close the four deferred code items from the round-1 plan per spec: (1) memory key versioning with an archive table + read API, (2) backfill/cleanup/enforce `embeddings.org_id` NOT NULL, (3) replace the consolidation stub with a real batched LLM pass with atomic, deduped writes, (4) render the Task-19 quality metrics on the memory page. Each change TDD.
 
@@ -32,17 +39,17 @@
 
 **Files:** none (no code changes).
 
-- [ ] **Step 1: Confirm green baseline on `master`**
+- [x] **Step 1: Confirm green baseline on `master`**
 
 Run (in `agent/`): `git status --short && uv run pytest -q`
 Expected: clean tree, `405 passed`. Record the count.
 
-- [ ] **Step 2: Create the feature branch**
+- [x] **Step 2: Create the feature branch**
 
 Run: `git checkout -b feat/deferred-round2`
 Expected: branch created.
 
-- [ ] **Step 3: Commit (no-op marker, if desired)**
+- [x] **Step 3: Commit (no-op marker, if desired)**
 
 Branch creation needs no commit. Proceed to Task 2.
 
@@ -54,7 +61,7 @@ Branch creation needs no commit. Proceed to Task 2.
 - Create: `agent/infrastructure/cockroachdb/migrations/018_add_memory_versions.sql`
 - Create: `agent/tests/infrastructure/test_migration_018.py`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `agent/tests/infrastructure/test_migration_018.py`:
 
@@ -83,12 +90,12 @@ def test_schema_sql_stays_in_sync_with_versions_table():
     assert "CREATE TABLE IF NOT EXISTS agent_memory_versions" in schema
 ```
 
-- [ ] **Step 2: Run to confirm it fails**
+- [x] **Step 2: Run to confirm it fails**
 
 Run: `uv run pytest tests/infrastructure/test_migration_018.py -v`
 Expected: FAIL — file does not exist.
 
-- [ ] **Step 3: Write the migration**
+- [x] **Step 3: Write the migration**
 
 Create `agent/infrastructure/cockroachdb/migrations/018_add_memory_versions.sql`:
 
@@ -110,14 +117,14 @@ CREATE INDEX IF NOT EXISTS idx_agent_memory_versions_memory
     ON agent_memory_versions (memory_id, version);
 ```
 
-- [ ] **Step 4: Run to confirm it passes**
+- [x] **Step 4: Run to confirm it passes**
 
 Run: `uv run pytest tests/infrastructure/test_migration_018.py -v`
 Expected: PASS (schema-sync assertion fails until Task 5 — see below).
 
 > Note: `test_schema_sql_stays_in_sync_with_versions_table` will FAIL until Task 5 adds the table to `schema.sql`. If you prefer green-only commits, defer running the schema assertion until Task 5 and instead run only the first test here: `uv run pytest tests/infrastructure/test_migration_018.py::test_migration_018_defines_versions_table_idempotently -v`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add infrastructure/cockroachdb/migrations/018_add_memory_versions.sql tests/infrastructure/test_migration_018.py
@@ -132,7 +139,7 @@ git commit -m "feat(memory): migration 018 archives agent_memory pre-images"
 - Modify: `agent/src/memory/organizational.py:33-50`
 - Test: `agent/tests/memory/test_organizational.py` (add)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `agent/tests/memory/test_organizational.py`:
 
@@ -155,12 +162,12 @@ async def test_store_memory_archives_pre_image_on_conflict():
     assert "SELECT id FROM upserted" in sql
 ```
 
-- [ ] **Step 2: Run to confirm it fails**
+- [x] **Step 2: Run to confirm it fails**
 
 Run: `uv run pytest tests/memory/test_organizational.py::test_store_memory_archives_pre_image_on_conflict -v`
 Expected: FAIL — `"agent_memory_versions"` not in current SQL.
 
-- [ ] **Step 3: Implement the CTE**
+- [x] **Step 3: Implement the CTE**
 
 Replace the `query` in `agent/src/memory/organizational.py` (`store_memory`, lines 33-41) with:
 
@@ -192,12 +199,12 @@ Replace the `query` in `agent/src/memory/organizational.py` (`store_memory`, lin
 
 Arguments, `fetch_one` / `fetch_one_conn` branching, and the `row["id"]` contract are unchanged. New inserts insert nothing into `archived` (the `SELECT` finds no row), satisfying requirement V2.
 
-- [ ] **Step 4: Run the full organizational test file to confirm all pass**
+- [x] **Step 4: Run the full organizational test file to confirm all pass**
 
 Run: `uv run pytest tests/memory/test_organizational.py -v`
 Expected: PASS (4 existing tests + 1 new). The existing conn-path and last_accessed tests confirm V4/V3 invariants.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/memory/organizational.py tests/memory/test_organizational.py
@@ -212,7 +219,7 @@ git commit -m "feat(memory): archive pre-image atomically in store_memory upsert
 - Modify: `agent/src/api/routes/memory.py` (append route)
 - Test: `agent/tests/api/test_memory_routes.py` (append)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `agent/tests/api/test_memory_routes.py`:
 
@@ -251,12 +258,12 @@ async def test_memory_versions_returns_empty_without_key_or_org():
     mock_all.assert_not_awaited()
 ```
 
-- [ ] **Step 2: Run to confirm it fails**
+- [x] **Step 2: Run to confirm it fails**
 
 Run: `uv run pytest tests/api/test_memory_routes.py -v`
 Expected: FAIL — `memory_versions` not defined.
 
-- [ ] **Step 3: Implement the route**
+- [x] **Step 3: Implement the route**
 
 Append to `agent/src/api/routes/memory.py`:
 
@@ -283,12 +290,12 @@ async def memory_versions(
     )
 ```
 
-- [ ] **Step 4: Run to confirm it passes**
+- [x] **Step 4: Run to confirm it passes**
 
 Run: `uv run pytest tests/api/test_memory_routes.py -v`
 Expected: PASS (3 existing + 2 new).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/api/routes/memory.py tests/api/test_memory_routes.py
@@ -303,7 +310,7 @@ git commit -m "feat(api): GET /api/memory/versions returns org-scoped memory his
 - Modify: `agent/infrastructure/cockroachdb/schema.sql`
 - Modify: `agent/infrastructure/cockroachdb/MIGRATIONS.md`
 
-- [ ] **Step 1: Add `agent_memory_versions` to `schema.sql`**
+- [x] **Step 1: Add `agent_memory_versions` to `schema.sql`**
 
 In `agent/infrastructure/cockroachdb/schema.sql`, after the `agent_memory` table block (ends around line 133 with its `UNIQUE (org_id, key)` constraint), add:
 
@@ -323,12 +330,12 @@ CREATE INDEX IF NOT EXISTS idx_agent_memory_versions_memory
     ON agent_memory_versions (memory_id, version);
 ```
 
-- [ ] **Step 2: Confirm the full migration-018 test now passes**
+- [x] **Step 2: Confirm the full migration-018 test now passes**
 
 Run: `uv run pytest tests/infrastructure/test_migration_018.py -v`
 Expected: PASS — both assertions now green.
 
-- [ ] **Step 3: Record in MIGRATIONS.md**
+- [x] **Step 3: Record in MIGRATIONS.md**
 
 Append to `agent/infrastructure/cockroachdb/MIGRATIONS.md` under the Migration Log:
 
@@ -340,12 +347,12 @@ psql "$COCKROACHDB_URL" -f infrastructure/cockroachdb/migrations/018_add_memory_
 Adds `agent_memory_versions`, an archive of `agent_memory` pre-images written atomically by the `store_memory` upsert CTE. `agent_memory` remains the single current row (`UNIQUE (org_id, key)` intact); history is read via `GET /api/memory/versions`. Re-running is safe: all DDL is `IF NOT EXISTS`.
 ```
 
-- [ ] **Step 4: Apply the migration to CockroachDB Cloud**
+- [x] **Step 4: Apply the migration to CockroachDB Cloud**
 
 Run: `psql "$COCKROACHDB_URL" -f infrastructure/cockroachdb/migrations/018_add_memory_versions.sql`
 Expected: `CREATE TABLE`, `CREATE INDEX` succeeded messages. (`.env` in `agent/` supplies `COCKROACHDB_URL`; same Cloud cluster as round 1.)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add infrastructure/cockroachdb/schema.sql infrastructure/cockroachdb/MIGRATIONS.md
@@ -360,7 +367,7 @@ git commit -m "chore(memory): sync schema.sql and MIGRATIONS.md for migration 01
 - Create: `agent/infrastructure/cockroachdb/migrations/019_embeddings_org_id_cleanup.sql`
 - Create: `agent/tests/infrastructure/test_migration_019.py`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `agent/tests/infrastructure/test_migration_019.py`:
 
@@ -391,12 +398,12 @@ def test_schema_sql_marks_embeddings_org_id_not_null():
     assert "org_id STRING NOT NULL" in schema
 ```
 
-- [ ] **Step 2: Run to confirm it fails**
+- [x] **Step 2: Run to confirm it fails**
 
 Run: `uv run pytest tests/infrastructure/test_migration_019.py -v`
 Expected: FAIL — file does not exist.
 
-- [ ] **Step 3: Write the migration**
+- [x] **Step 3: Write the migration**
 
 Create `agent/infrastructure/cockroachdb/migrations/019_embeddings_org_id_cleanup.sql`:
 
@@ -422,12 +429,12 @@ DELETE FROM embeddings WHERE org_id IS NULL;
 ALTER TABLE embeddings ALTER COLUMN org_id SET NOT NULL;
 ```
 
-- [ ] **Step 4: Run to confirm it passes**
+- [x] **Step 4: Run to confirm it passes**
 
 Run: `uv run pytest tests/infrastructure/test_migration_019.py::test_migration_019_cleans_and_restricts_org_id -v`
 Expected: PASS (`test_schema_sql_marks_embeddings_org_id_not_null` still fails until Task 7).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add infrastructure/cockroachdb/migrations/019_embeddings_org_id_cleanup.sql tests/infrastructure/test_migration_019.py
@@ -442,7 +449,7 @@ git commit -m "feat(memory): migration 019 backfills, deletes, and enforces embe
 - Modify: `agent/infrastructure/cockroachdb/schema.sql`
 - Modify: `agent/infrastructure/cockroachdb/MIGRATIONS.md`
 
-- [ ] **Step 1: Mark `embeddings.org_id` NOT NULL in `schema.sql`**
+- [x] **Step 1: Mark `embeddings.org_id` NOT NULL in `schema.sql`**
 
 In `agent/infrastructure/cockroachdb/schema.sql` line 75, change:
 
@@ -456,12 +463,12 @@ to:
 ALTER TABLE embeddings ADD COLUMN IF NOT EXISTS org_id STRING NOT NULL;
 ```
 
-- [ ] **Step 2: Confirm the full migration-019 test now passes**
+- [x] **Step 2: Confirm the full migration-019 test now passes**
 
 Run: `uv run pytest tests/infrastructure/test_migration_019.py -v`
 Expected: PASS — both assertions green. Also re-run `uv run pytest tests/infrastructure/test_migration_016.py -v` — the round-1 assertion `"ALTER TABLE embeddings ADD COLUMN IF NOT EXISTS org_id" in schema` is a prefix of the new line, so it must still pass.
 
-- [ ] **Step 3: Record in MIGRATIONS.md**
+- [x] **Step 3: Record in MIGRATIONS.md**
 
 Append to `agent/infrastructure/cockroachdb/MIGRATIONS.md`:
 
@@ -473,12 +480,12 @@ psql "$COCKROACHDB_URL" -f infrastructure/cockroachdb/migrations/019_embeddings_
 Backfills `embeddings.org_id` for `documentation`/`support_threads` rows from the source tables (join on `content_id`), deletes rows still NULL (unreachable dead weight), then sets `org_id NOT NULL`. Every write path already supplies `org_id`, so the constraint is safe. Re-running is safe.
 ```
 
-- [ ] **Step 4: Apply the migration to CockroachDB Cloud**
+- [x] **Step 4: Apply the migration to CockroachDB Cloud**
 
 Run: `psql "$COCKROACHDB_URL" -f infrastructure/cockroachdb/migrations/019_embeddings_org_id_cleanup.sql`
 Expected: UPDATE/DELETE/ALTER succeeded messages.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add infrastructure/cockroachdb/schema.sql infrastructure/cockroachdb/MIGRATIONS.md
@@ -495,7 +502,7 @@ git commit -m "chore(memory): sync schema.sql and MIGRATIONS.md for migration 01
 
 Adds `conn: Any = None` to `store_reflection`, `increment_reflection_frequency`, `link_episode_reflection`, plus a new `find_active_reflection`. With `conn=None` (the only current caller, reflect.py) behavior is byte-identical.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `agent/tests/memory/test_reflections.py`:
 
@@ -554,12 +561,12 @@ async def test_find_active_reflection_returns_none_when_missing():
         assert await find_active_reflection("org-1", "lesson") is None
 ```
 
-- [ ] **Step 2: Run to confirm they fail**
+- [x] **Step 2: Run to confirm they fail**
 
 Run: `uv run pytest tests/memory/test_reflections.py -v`
 Expected: FAIL — no `conn` kwarg accepted; `find_active_reflection` not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Rewrite `agent/src/memory/reflections.py` as:
 
@@ -636,12 +643,12 @@ async def link_episode_reflection(
 
 > Note: `store_reflection`'s `episode_id` type widens to `str | None` to allow consolidation's `episode_id=None` rows (episodes table FK is `ON DELETE SET NULL`). Existing tests pass `str` — no breakage.
 
-- [ ] **Step 4: Run to confirm they pass**
+- [x] **Step 4: Run to confirm they pass**
 
 Run: `uv run pytest tests/memory/test_reflections.py -v`
 Expected: PASS (6 existing + 5 new).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/memory/reflections.py tests/memory/test_reflections.py
@@ -655,7 +662,7 @@ git commit -m "feat(memory): conn-aware reflection helpers for atomic consolidat
 **Files:**
 - Modify: `agent/src/config.py:113-115`
 
-- [ ] **Step 1: Add the setting**
+- [x] **Step 1: Add the setting**
 
 In `agent/src/config.py`, under the `# Memory consolidation` block:
 
@@ -666,12 +673,12 @@ In `agent/src/config.py`, under the `# Memory consolidation` block:
     consolidation_batch_size: int = 20
 ```
 
-- [ ] **Step 2: Verify config loads**
+- [x] **Step 2: Verify config loads**
 
 Run: `uv run python -c "from src.config import settings; print(settings.consolidation_batch_size)"`
 Expected: `20`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/config.py
@@ -688,7 +695,7 @@ git commit -m "feat(memory): add consolidation_batch_size setting (default 20)"
 
 Replaces the stub. Uses `call_llm_structured` (never raises; `(parsed, error)`), batches episodes, dedupes exact lessons, writes each batch inside one `transaction()`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Replace `agent/tests/memory/test_consolidation.py` entirely:
 
@@ -879,12 +886,12 @@ async def test_consolidate_skips_episodes_with_existing_reflections():
     assert "episode_id = episodes.id" in sql
 ```
 
-- [ ] **Step 2: Run to confirm they fail**
+- [x] **Step 2: Run to confirm they fail**
 
 Run: `uv run pytest tests/memory/test_consolidation.py -v`
 Expected: FAIL — new modules/attributes not defined.
 
-- [ ] **Step 3: Implement the rewrite**
+- [x] **Step 3: Implement the rewrite**
 
 Replace `agent/src/memory/consolidation.py` entirely:
 
@@ -997,12 +1004,12 @@ async def consolidate(org_id: str) -> int:
     return stored
 ```
 
-- [ ] **Step 4: Run the full consolidation test file**
+- [x] **Step 4: Run the full consolidation test file**
 
 Run: `uv run pytest tests/memory/test_consolidation.py -v`
 Expected: PASS (6 new consolidation tests + `test_consolidation_loop_respects_enabled_flag` in the same file).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/memory/consolidation.py tests/memory/test_consolidation.py
@@ -1018,17 +1025,17 @@ git commit -m "feat(memory): LLM-powered consolidation with atomic deduped write
 
 Per `frontend/AGENTS.md`, verify the page conventions against `node_modules/next/dist/docs` (this change is a pure client-component JSX block using React state already on the page — no new Next.js APIs). `MemoryStats` in `frontend/api/types.ts` already carries all optional quality keys (Task 19); no type change needed.
 
-- [ ] **Step 1: Read the relevant Next.js docs (AGENTS.md gate)**
+- [x] **Step 1: Read the relevant Next.js docs (AGENTS.md gate)**
 
 Run: `ls node_modules/next/dist/docs/ | rg -i "page|app|client"` (in `frontend/`) and read the pages/client-components guide. Confirm `"use client"` + App Router pages unchanged.
 Expected: no breaking changes; page uses only React + Tailwind.
 
-- [ ] **Step 2: Typecheck the unmodified app to confirm baseline**
+- [x] **Step 2: Typecheck the unmodified app to confirm baseline**
 
 Run (in `frontend/`): `npx tsc --noEmit`
 Expected: clean.
 
-- [ ] **Step 3: Implement the panel**
+- [x] **Step 3: Implement the panel**
 
 In `frontend/app/(app)/memory/page.tsx`, between the counts grid (`{stats && (...)}` block ending at line 86) and the Semantic Search panel, insert a new `{stats && (...)}` block:
 
@@ -1106,17 +1113,17 @@ In `frontend/app/(app)/memory/page.tsx`, between the counts grid (`{stats && (..
       )}
 ```
 
-- [ ] **Step 4: Typecheck**
+- [x] **Step 4: Typecheck**
 
 Run (in `frontend/`): `npx tsc --noEmit`
 Expected: clean.
 
-- [ ] **Step 5: Production build**
+- [x] **Step 5: Production build**
 
 Run (in `frontend/`): `npm run build`
 Expected: build succeeds.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add "app/(app)/memory/page.tsx"
@@ -1129,12 +1136,12 @@ git commit -m "feat(memory): add Memory Health panel with link breakdown"
 
 **Files:** none.
 
-- [ ] **Step 1: Run the full backend suite**
+- [x] **Step 1: Run the full backend suite**
 
 Run (in `agent/`): `uv run pytest -q`
 Expected: all pass (405 + 15 new ≈ 420).
 
-- [ ] **Step 2: Ruff on touched files**
+- [x] **Step 2: Ruff on touched files**
 
 Run:
 ```
@@ -1142,16 +1149,16 @@ uv run ruff check src/memory/consolidation.py src/memory/reflections.py src/memo
 ```
 Expected: no errors on these files. Do NOT touch the 28 pre-existing ruff errors in `test_organizational.py`/`test_reflections.py`/`test_consolidation.py`/`test_memory_routes.py` (baseline from round 1, out of scope).
 
-- [ ] **Step 3: Mypy**
+- [x] **Step 3: Mypy**
 
 Run: `uv run mypy src`
 Expected: only the pre-existing `src/integrations/slack_mcp.py:47` error (round-1 baseline; out of scope).
 
-- [ ] **Step 4: Code-quality review pass**
+- [x] **Step 4: Code-quality review pass**
 
 Run: `git log --oneline -13` and re-read each diff (`git show --stat HEAD~N`). Verify: no partial writes in consolidation, dedupe path increments frequency, CTE uses `$3` for key in the archived subquery, route is org-scoped, frontend uses `??` defaults everywhere. Fix anything found, re-run affected tests, and amend only via a new commit.
 
-- [ ] **Step 5: Merge + push (agent)**
+- [x] **Step 5: Merge + push (agent)**
 
 ```bash
 git checkout master
@@ -1160,12 +1167,12 @@ git push origin master
 git branch -d feat/deferred-round2
 ```
 
-- [ ] **Step 6: Merge + push (frontend)**
+- [x] **Step 6: Merge + push (frontend)**
 
 Run (in `frontend/`): push `main` with the page change: `git add -A && git commit -m "feat(memory): Memory Health panel" && git push origin main`
 Expected: pushed.
 
-- [ ] **Step 7: Mark plan DONE + record pivots in the header**
+- [x] **Step 7: Mark plan DONE + record pivots in the header**
 
 Update the `⚠️ Execution status & pivots` header: status → DONE with task counts and any pivots hit. Commit the plan file in the root repo (`docs/superpowers/plans/2026-08-05-deferred-items-round2.md`), update the submodule pointers, and push root `master`.
 
@@ -1175,19 +1182,19 @@ Update the `⚠️ Execution status & pivots` header: status → DONE with task 
 
 **Files:** none (verification only).
 
-- [ ] **Step 1: Confirm migrations applied**
+- [x] **Step 1: Confirm migrations applied**
 
 Run (in `agent/`): `psql "$COCKROACHDB_URL" -c "\d agent_memory_versions"` and `psql "$COCKROACHDB_URL" -c "SELECT count(*) FROM embeddings WHERE org_id IS NULL;"`
 Expected: table exists; `0` NULL rows.
 
-- [ ] **Step 2: Trigger one consolidation run**
+- [x] **Step 2: Trigger one consolidation run**
 
 Substitute a real org from the live cluster (e.g. `SELECT DISTINCT org_id FROM episodes LIMIT 1;`), then run (in `agent/`):
 
 Run: `uv run python -c "import asyncio; from src.memory.consolidation import consolidate; print(asyncio.run(consolidate('<ORG_ID>')))"`
 Expected: `0` (or a small int) — no crash; log shows `consolidation_complete`. If `consolidation_enabled` is off in `.env`, the loop won't run automatically; this manual call verifies the new code path end-to-end.
 
-- [ ] **Step 3: Spot-check the versions API**
+- [x] **Step 3: Spot-check the versions API**
 
 Substitute a real org and memory key (e.g. `SELECT org_id, key FROM agent_memory LIMIT 1;`), then run (in `agent/`):
 
