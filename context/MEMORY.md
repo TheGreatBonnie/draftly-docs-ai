@@ -351,12 +351,12 @@ The platform therefore improves itself after every completed run.
 
 # Using the Cloud Managed MCP Server
 
-> **Status: aspirational / planned.** No CockroachDB Cloud MCP server is
-> implemented in the repository yet — the only MCP code today is the inbound
-> Slack MCP integration (`src/integrations/slack_mcp.py`). Current retrieval
-> uses `AsyncCockroachDBVectorStore` from `langchain_cockroachdb`
-> (`src/memory/vector_store.py`). The sections below describe the intended
-> capability.
+> **Status: Implemented (2026-08-09).** Read-only agent-runtime use cases
+> UC-1/2/3/5/8 are wired via the CockroachDB Cloud Managed MCP Server:
+> `agent/src/integrations/cockroach_mcp.py` (client, read-only whitelist,
+> UC helpers) used by the review, memory, ingest, and reflect nodes.
+> See `docs/superpowers/specs/2026-08-09-cockroachdb-cloud-mcp-server.md`.
+> Inbound Slack MCP (`src/integrations/slack_mcp.py`) is separate.
 
 While Distributed Vector Indexing enables retrieval, the **Cloud Managed MCP Server enables agents to inspect, analyze, and understand persistent memory**.
 

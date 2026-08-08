@@ -269,7 +269,7 @@ React 19 + TypeScript + Vite 8 + TailwindCSS 4 SPA with Clerk auth.
 
 | Feature | Notes | Status |
 |---------|-------|--------|
-| **CockroachDB MCP server insights** | MCP server is configured as IDE tool only (`opencode.json`), not an application feature | ❌ Not Implemented |
+| **CockroachDB MCP server insights** | Read-only agent-runtime use cases wired (2026-08-09): UC-1 evidence-backed review, UC-2 schema discovery, UC-3 recurrence analytics, UC-5 operational introspection, UC-8 verified knowledge responses via `agent/src/integrations/cockroach_mcp.py` | ✅ Implemented |
 | **CI/CD production deployment** | CD pipeline exists but only staging is provisioned per PRD | ❌ Not Implemented |
 | **Loop 3: Cron/scheduled jobs** | Proactive documentation generation on schedule | ❌ Not Implemented |
 | **Loop 3: GitHub release/PR events** | Event handlers for additional GitHub event types | ❌ Not Implemented |
