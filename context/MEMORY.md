@@ -68,16 +68,106 @@ human_review → publish → collect_trace → reflect.
 
 ## Memory Domains
 
+One-liner: **Semantic = knowledge, Episodic = experience, Reviewer =
+corrections, Reflection = lessons, Workflow = execution, Trace = telemetry,
+Artifact = output** — all stored in the same CockroachDB cluster, with
+consolidation folding repeated experience into durable knowledge.
+
 | Domain | Tables | Modules |
 |--------|--------|---------|
 | Organizational (semantic) memory | `agent_memory`, `agent_memory_versions` | `organizational.py` |
 | Episodic memory | `episodes`, `support_threads` | `episodic.py`, `episodes.py` |
-| Reviewer memory | `reviewers`, `review_sessions` | `reviewer.py`, `reviewers.py` |
+| Reviewer memory | `agent_memory` (type `reviewer`), `review_sessions`, `reviewers` | `reviewer.py`, `reviewers.py` |
 | Reflection memory | `reflections`, `memory_links` | `reflections.py` |
-| Procedural memory | `agent_memory` (type `procedural`) | `procedural.py` |
+| Workflow (procedural) memory | `agent_workflows` | `procedural.py` |
 | Trace memory | `agent_traces`, `agent_trace_nodes`, `evaluation_results` | collect_trace node |
 | Artifact memory | `documentation`, `embeddings` | `vector_store.py`, `chunking.py` |
-| Consolidation | `agent_memory`, `memory_links` | `consolidation.py` |
+| Consolidation | `reflections`, `memory_links` | `consolidation.py` |
+
+### Organizational (Semantic) Memory — "what we know"
+
+Stable, slowly-changing product knowledge: best practices, known solutions,
+configuration options, deployment workflows.
+
+- **Write:** publish node stores the approved documentation as an entry keyed
+  on `(org_id, key)`; every overwrite archives the old value into
+  `agent_memory_versions` (versioned upsert, `organizational.py:24`).
+- **Read:** `search_memory` by key pattern, ordered `confidence DESC, created_at
+  DESC`; each hit bumps `last_accessed` for staleness tracking.
+- **Example:** a published "How to configure SSO" guide becomes a reusable
+  memory entry that resurfaces when SSO comes up again.
+
+### Episodic Memory — "what happened"
+
+Experiences: every support conversation and every completed run. Each episode
+carries provenance — platform, thread summary, evidence, review outcome,
+metrics, publication status.
+
+- **Write:** `create_thread` at ingest (`episodic.py:24`), `store_episode` at
+  graph start (`graph.py:55`).
+- **Read:** `search_threads` — Postgres full-text (`plainto_tsquery`) against
+  `question_summary`/`title`, most recent first.
+- **Example:** "Last week a GitHub issue asked about LDAP auth" — that thread is
+  an episode retrievable by the next similar question.
+
+### Reviewer Memory — "what humans corrected"
+
+Past human review decisions and feedback — the corrections the human-in-the-loop
+applied to the agent's output.
+
+- **Write:** publish node stores `human_feedback` as memory type `reviewer`
+  with `confidence = 1.0`.
+- **Read:** `get_reviewer_memory` in `memory_retrieve_node` →
+  `reviewer_feedback_history` state key → injected by `synthesize.py`.
+- **Example:** "Reviewer required CLI examples in auth docs" shapes every
+  future auth draft.
+
+### Reflection Memory — "what we learned"
+
+One distilled lesson per run, produced by the LLM in the final node
+(`reflect.py:27`) as `{lesson, confidence, tags}`, then linked to the episode
+via `memory_links` (relation `yields_reflection`). Runs even for
+failed/rejected runs; `frequency` counts repeated lessons.
+
+- **Read:** consolidation dedupes against active lessons
+  (`find_active_reflection`, `reflections.py:36`); `frequency` marks lessons
+  that recur across runs.
+- **Example (live in the cluster):** "confidence 0.0 + published = the run
+  failed to resolve the question; clarify the two retrieval patterns" —
+  frequency 1, confidence 0.9.
+
+### Workflow (Procedural) Memory — "how the work is running"
+
+The agent's own execution records: per-workflow graph state, current node,
+status, and error (`agent_workflows`, `procedural.py`).
+
+- **Write:** `create_workflow` / `update_workflow` (`procedural.py:24,47`) —
+  helpers exist but are not yet called from any graph path, so rows stay at
+  status `running`.
+- **Read:** MCP UC-5 operational introspection counts
+  `agent_workflows.status = 'failed'`; analytics metrics and
+  `/api/memory/stats` also read the table.
+
+### Trace Memory — "what the run cost"
+
+Per-node telemetry captured by `collect_trace`: latency, retries, token
+consumption, errors, outputs (`agent_traces`, `agent_trace_nodes`,
+`evaluation_results`). Powers debugging, DeepEval metrics, and the MCP UC-5
+operational introspection (e.g. which node retries most).
+
+### Artifact Memory — "what we published"
+
+The published documentation itself plus its chunk embeddings in the 3072-dim
+distributed vector index (`documentation`, `embeddings`). This is what
+`hybrid_search` retrieves and what `existing_docs` uses for cross-run dedupe.
+
+### Consolidation — the memory janitor
+
+Background loop (`consolidation_loop.py`, gated by `consolidation_enabled`,
+default off) that batches recent episodes (last 7 days, no reflection yet) and
+LLM-distills cross-episode lessons into `reflections` (`consolidation.py:55`);
+a lesson that already exists only increments its `frequency`, and each new
+reflection is linked to the episodes it synthesizes via `memory_links`.
 
 ---
 
@@ -114,9 +204,12 @@ metrics, publication status.
 ### Consolidation (`agent/src/analytics/consolidation_loop.py`)
 
 Background loop (interval `consolidation_interval_hours`, default 6h, gated by
-`consolidation_enabled`, default off) batches completed episodes
-(`consolidation_batch_size`, default 20) and uses the LLM to fold repeated
-experiences into higher-level semantic/procedural memories.
+`consolidation_enabled`, default off) batches recent episodes without a
+reflection (`consolidation_batch_size`, default 20) and uses the LLM
+(`temperature 0`) to distill cross-episode lessons into `reflections`
+(`consolidation.py:55`): an existing active lesson only increments its
+`frequency`, a new lesson is stored and linked to the episodes it synthesizes
+via `memory_links`.
 
 ---
 
@@ -258,10 +351,10 @@ must not automatically become authoritative knowledge without validation (see
 | Organizational memory | `organizational.py` | `agent_memory`, `agent_memory_versions`, `audit_logs` |
 | Multi-tenant orgs | `organizations.py` | `organizations`, `user_organizations` |
 | Episodic memory | `episodic.py`, `episodes.py` | `episodes`, `support_threads` |
-| Reviewer memory | `reviewer.py`, `reviewers.py` | `reviewers`, `review_sessions` |
+| Reviewer memory | `reviewer.py`, `reviewers.py` | `agent_memory`, `review_sessions`, `reviewers` |
 | Reflections | `reflections.py` | `reflections`, `memory_links` |
-| Procedural memory | `procedural.py` | `agent_memory` |
-| Consolidation | `consolidation.py` | `agent_memory`, `memory_links` |
+| Procedural memory | `procedural.py` | `agent_workflows` |
+| Consolidation | `consolidation.py` | `episodes` (read), `reflections`, `memory_links` |
 | Vector store + chunking | `vector_store.py`, `chunking.py` | `embeddings`, `documentation` |
 | Trace data | collect_trace node | `agent_traces`, `agent_trace_nodes`, `evaluation_results` |
 | Users | `users.py` | `clerk_users`, `user_organizations` |
