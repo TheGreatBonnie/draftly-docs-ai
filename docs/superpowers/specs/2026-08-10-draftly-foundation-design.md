@@ -53,13 +53,12 @@ draftly/
 │   └── events.py             # Event router: normalization, priority, dedup, persist
 ├── memory/                   # Seven-domain memory (ported from agent/):
 │   ├── cockroachdb.py        #   pool lifecycle
-│   ├── embeddings.py         #   3072-dim embedding generation
-│   ├── retrieval.py          #   hybrid search (SQL filter + CSPANN + rank/dedupe)
+│   ├── vector_store.py       #   embed_text, hybrid_search (SQL filter + CSPANN + rank/dedupe)
 │   ├── chunking.py           #   document chunking + batch embedding storage
 │   ├── organizational.py     #   agent_memory + agent_memory_versions
-│   ├── episodic.py           #   support_threads + episodes
+│   ├── episodes.py           #   support_threads + episodes
 │   ├── reflections.py        #   reflections + memory_links
-│   ├── reviewer.py           #   review_sessions + reviewer feedback
+│   ├── reviewers.py          #   review_sessions + reviewer feedback
 │   ├── procedural.py         #   workflow runs
 │   ├── organizations.py      #   orgs + installations
 │   ├── users.py              #   clerk users + memberships
@@ -140,14 +139,18 @@ Port the seven-domain memory design. Every module keeps the same public
 contracts as `agent/` so SP3+ can reuse the retrieval logic unchanged:
 
 - **Semantic (organizational):** `agent_memory`, `agent_memory_versions` with
-  versioned upsert + audit logging.
-- **Episodic:** `support_threads`, `episodes`.
-- **Reviewer:** `review_sessions`, reviewer feedback as memory type `reviewer`.
-- **Reflection:** `reflections`, `memory_links` (episode → reflection).
-- **Procedural:** `agent_workflows` (renamed to workflow runs).
+  versioned upsert + audit logging (`organizational.py`).
+- **Episodic:** `support_threads`, `episodes` (`episodes.py`).
+- **Reviewer:** `review_sessions`, reviewer feedback as memory type `reviewer`
+  (`reviewers.py`).
+- **Reflection:** `reflections`, `memory_links` (episode → reflection)
+  (`reflections.py`).
+- **Procedural:** `agent_workflows` (renamed to workflow runs)
+  (`procedural.py`).
 - **Trace:** `agent_traces`, `agent_trace_nodes`, `evaluation_results` (tables
   ported; collectors land in SP3/SP6).
-- **Artifact:** `documentation`, `embeddings` via hybrid search.
+- **Artifact:** `documentation`, `embeddings` via hybrid search
+  (`vector_store.py` + `chunking.py`).
 - **Consolidation:** `consolidation.py` folds episodes into reflections.
 
 ### 4.5 Domain object model
