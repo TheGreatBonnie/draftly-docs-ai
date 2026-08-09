@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime
 from enum import StrEnum
 from typing import Any
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
@@ -37,9 +37,19 @@ class DocumentationEvent(BaseModel):
     related_entities: list[str] = Field(default_factory=list)
     priority: int = Field(default=5, ge=0, le=9)
     status: EventStatus = EventStatus.PENDING
-    occurred_at: datetime = Field(default_factory=datetime.utcnow)
+    _dedup_salt: str | None = None
 
     @property
     def dedup_key(self) -> str:
-        entity = self.payload.get("entity_id") or self.payload.get("id") or "none"
+        """Stable dedup identity for the event.
+
+        Events keyed by a payload entity (``entity_id`` or ``id``) dedup on that
+        entity. Entity-less events (e.g. ``MANUAL``/``SCHEDULED``) fall back to a
+        per-instance salt so they are never silently collapsed by ``store_event``.
+        """
+        entity = self.payload.get("entity_id") or self.payload.get("id")
+        if entity is None:
+            if self._dedup_salt is None:
+                self._dedup_salt = uuid4().hex
+            entity = self._dedup_salt
         return f"{self.event_type.value}:{self.source}:{entity}"

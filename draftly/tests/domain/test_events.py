@@ -25,6 +25,24 @@ def test_dedup_key_from_entity() -> None:
     assert e.dedup_key == "slack.support_question:slack:C123:1.5"
 
 
+def test_dedup_key_falls_back_to_id() -> None:
+    e = DocumentationEvent(
+        event_type=EventType.MANUAL,
+        source="cli",
+        org_id="org_x",
+        payload={"id": "note-7"},
+    )
+    assert e.dedup_key == "manual.*:cli:note-7"
+
+
+def test_entityless_events_do_not_collide() -> None:
+    e1 = DocumentationEvent(event_type=EventType.MANUAL, source="cli", org_id="org_x")
+    e2 = DocumentationEvent(event_type=EventType.MANUAL, source="cli", org_id="org_x")
+    assert e1.dedup_key != e2.dedup_key
+    assert not e1.dedup_key.endswith(":none")
+    assert e1.dedup_key == e1.dedup_key
+
+
 def test_defaults() -> None:
     e = DocumentationEvent(event_type=EventType.MANUAL, source="cli", org_id="org_x")
     assert e.status == EventStatus.PENDING
