@@ -28,5 +28,5 @@ async def apply_schema(pool: asyncpg.Pool | None = None) -> None:
         try:
             await pool.execute(statement)
         except Exception:
-            logger.warning("cluster_setting_skipped", statement=statement)
-    await pool.execute(remaining)
+            logger.warning("cluster_setting_skipped", statement=statement, exc_info=True)
+    await pool.execute(remaining, timeout=300)
