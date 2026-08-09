@@ -20,7 +20,7 @@
 | `from src.memory.consolidation import ...` | `from memory.consolidation import ...` |
 | `from src.integrations.llm import call_llm_structured` (consolidation only) | replace with local stub (Task 13) |
 
-All commands run from `draftly/` (the project root for the new package). CockroachDB test URL: `postgresql://root@localhost:26257/defaultdb?sslmode=disable` (set `COCKROACHDB_URL` overrides `cockroachdb_url`).
+All commands run from `draftly/` (the project root for the new package). **Local dev targets CockroachDB Cloud via `draftly/.env`** (`COCKROACHDB_URL`, `sslmode=verify-full`) — `config.py` loads it automatically, so tests hit the cloud cluster when run from `draftly/`. The `cockroachdb_url` default (`postgresql://root@localhost:26257/defaultdb?sslmode=disable`) is only a fallback for a bare environment. **CI overrides with `COCKROACHDB_URL`** (env var beats `.env`, which is absent in CI) pointing at an ephemeral local container.
 
 ---
 
@@ -591,23 +591,43 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'infrastructure'`
 
 - [ ] **Step 3: Write `draftly/infrastructure/cockroachdb/migrate.py`**
 
+The schema's leading `SET CLUSTER SETTING` line cannot run inside asyncpg's
+multi-statement execute (CockroachDB rejects it in a transaction), so it is
+split out and run per-statement, best-effort:
+
 ```python
 from __future__ import annotations
 
 from pathlib import Path
 
 import asyncpg  # type: ignore[import-untyped]
+import structlog
 
 from memory.cockroachdb import get_pool
+
+logger = structlog.get_logger()
 
 SCHEMA_DIR = Path(__file__).resolve().parent
 
 
 async def apply_schema(pool: asyncpg.Pool | None = None) -> None:
-    """Apply the idempotent full schema to a cluster."""
+    """Apply the idempotent full schema to a cluster.
+
+    The leading ``SET CLUSTER SETTING`` line must run as its own statement:
+    CockroachDB rejects it inside a multi-statement transaction. It is also
+    best-effort — a restricted cluster must not block the rest of the schema.
+    """
     pool = pool or await get_pool()
     schema = (SCHEMA_DIR / "schema.sql").read_text()
-    await pool.execute(schema)
+    lines = schema.splitlines()
+    cluster_settings = [l for l in lines if l.strip().startswith("SET CLUSTER SETTING")]
+    remaining = "\n".join(l for l in lines if l not in cluster_settings)
+    for statement in cluster_settings:
+        try:
+            await pool.execute(statement)
+        except Exception:
+            logger.warning("cluster_setting_skipped", statement=statement)
+    await pool.execute(remaining)
 ```
 
 - [ ] **Step 4: Write `draftly/scripts/init_db.py`**
