@@ -2134,6 +2134,8 @@ git add draftly/.github/workflows/ci.yml
 git commit -m "ci(draftly): lint, typecheck, and live-CockroachDB test pipeline"
 ```
 
+(COMMITTED `67d3374`. VALIDATED against the real `cockroachdb/cockroach:latest` image (v26.2.5) in the exact service-container configuration — `curl` IS present in the image, the curl health check reaches `:8080`, `COCKROACH_ARGS` is honored, `defaultdb` auto-created, `--sql-addr=0.0.0.0:26258` passes; full pipeline green from a no-`.env` state (43 passed, 1 skipped paid-embedding; ruff + mypy clean; `uv lock --check` clean). FOLLOW-UPS (non-blocking): pin the cockroach image (`:latest-v26.2` or a tag), add `concurrency` group, `timeout-minutes`, and `permissions: contents: read`.)
+
 ---
 
 ## Self-Review
