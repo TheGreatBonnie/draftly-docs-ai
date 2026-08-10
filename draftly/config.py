@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     environment: Literal["development", "staging", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
+    # Memory consolidation
+    consolidation_enabled: bool = False
+    consolidation_interval_hours: int = 6
+    consolidation_batch_size: int = 20
+
     # Placeholders for SP3+/SP6 (declared, not yet consumed)
     scheduler_enabled: bool = False
     evaluation_thresholds: dict[str, float] = {}
