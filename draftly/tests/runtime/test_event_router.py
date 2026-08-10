@@ -1,7 +1,11 @@
+import pytest
+
 from domain.events import DocumentationEvent, EventType
 from memory.cockroachdb import fetch_all
 from runtime.events import EventRouter, store_event
 from runtime.events import router as global_router
+
+pytestmark = pytest.mark.usefixtures("isolated_db")
 
 
 async def test_handler_priority_and_dedup() -> None:

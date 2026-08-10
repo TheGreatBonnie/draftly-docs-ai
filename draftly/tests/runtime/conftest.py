@@ -7,9 +7,9 @@ import pytest_asyncio
 from memory.cockroachdb import close_pool, execute, get_pool
 
 
-@pytest_asyncio.fixture(autouse=True)
+@pytest_asyncio.fixture
 async def isolated_db() -> AsyncIterator[None]:
-    """Give each test its own fresh pool and ensure the fixture org exists.
+    """Give DB-backed tests a fresh pool and a clean org_x event slate.
 
     ``memory.cockroachdb`` caches a module-global pool; with pytest-asyncio's
     function-scoped event loops, a pool created in one test's loop breaks once
@@ -27,10 +27,18 @@ async def isolated_db() -> AsyncIterator[None]:
     await execute(
         """
         DELETE FROM documentation_events
-        WHERE org_id = $1 AND dedup_key = ANY($2::STRING[])
+        WHERE org_id = $1 AND event_type = $2
         """,
         "org_x",
-        ["manual.*:cli:task-9", "manual.*:cli:task-10"],
+        "manual.*",
     )
     yield
+    await execute(
+        """
+        DELETE FROM documentation_events
+        WHERE org_id = $1 AND event_type = $2
+        """,
+        "org_x",
+        "manual.*",
+    )
     await close_pool()
