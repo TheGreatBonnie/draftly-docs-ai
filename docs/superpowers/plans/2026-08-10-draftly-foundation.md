@@ -1955,6 +1955,8 @@ git add draftly/app/ draftly/tests/api/ draftly/pyproject.toml draftly/uv.lock
 git commit -m "feat(draftly): FastAPI shell with auth, health, events, memory, stubs"
 ```
 
+(COMMITTED `96178c7` + fix `017e951`. REVIEW CARRY-FORWARD: ① FastAPI 0.141+ `dump_json` fast-path CANNOT serialize `asyncpg.Record` → `GET /api/events` and `GET /api/memory/versions` returned 500 on real rows; fixed with `[dict(row) for row in rows]` in both routes. ② `limit` is now `Query(50, ge=1, le=500)` (was unbounded → 500 on negative). ③ `POST /api/events/ingest` for an unknown org mapped to 400 (`asyncpg.ForeignKeyViolationError`) instead of 500. ④ `org_id` query-param fallback (`token.get("org_id") or org_id`) lets a token-holder read any org — remove when real auth lands (SP4). ⑤ lifespan `get_pool()` unguarded — unreachable DB fails the app at boot; add log-and-degrade later. ⑥ malformed `clerk_publishable_key` → `binascii.Error` → 500 (inherited); `_jwks_client` cached forever once built. ⑦ StarletteDeprecationWarning (httpx→httpx2) surfaces under TestClient; harmless. All fixes verified live: ingest 200 + dedup_key listed, drift/eval/memstats 200, bad limit 422, unknown org 400.)
+
 ---
 
 ### Task 15: API tests for events, memory, drift, evaluations
