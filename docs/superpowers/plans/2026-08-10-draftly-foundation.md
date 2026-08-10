@@ -710,6 +710,24 @@ def test_dedup_key_from_entity() -> None:
     assert e.dedup_key == "slack.support_question:slack:C123:1.5"
 
 
+def test_dedup_key_falls_back_to_id() -> None:
+    e = DocumentationEvent(
+        event_type=EventType.MANUAL,
+        source="cli",
+        org_id="org_x",
+        payload={"id": "note-7"},
+    )
+    assert e.dedup_key == "manual.*:cli:note-7"
+
+
+def test_entityless_events_do_not_collide() -> None:
+    e1 = DocumentationEvent(event_type=EventType.MANUAL, source="cli", org_id="org_x")
+    e2 = DocumentationEvent(event_type=EventType.MANUAL, source="cli", org_id="org_x")
+    assert e1.dedup_key != e2.dedup_key
+    assert not e1.dedup_key.endswith(":none")
+    assert e1.dedup_key == e1.dedup_key
+
+
 def test_defaults() -> None:
     e = DocumentationEvent(event_type=EventType.MANUAL, source="cli", org_id="org_x")
     assert e.status == EventStatus.PENDING
@@ -734,9 +752,9 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'domain.events'`
 ```python
 from __future__ import annotations
 
-from datetime import datetime
 from enum import StrEnum
 from typing import Any
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
@@ -771,11 +789,21 @@ class DocumentationEvent(BaseModel):
     related_entities: list[str] = Field(default_factory=list)
     priority: int = Field(default=5, ge=0, le=9)
     status: EventStatus = EventStatus.PENDING
-    occurred_at: datetime = Field(default_factory=datetime.utcnow)
+    _dedup_salt: str | None = None
 
     @property
     def dedup_key(self) -> str:
-        entity = self.payload.get("entity_id") or self.payload.get("id") or "none"
+        """Stable dedup identity for the event.
+
+        Events keyed by a payload entity (``entity_id`` or ``id``) dedup on that
+        entity. Entity-less events (e.g. ``MANUAL``/``SCHEDULED``) fall back to a
+        per-instance salt so they are never silently collapsed by ``store_event``.
+        """
+        entity = self.payload.get("entity_id") or self.payload.get("id")
+        if entity is None:
+            if self._dedup_salt is None:
+                self._dedup_salt = uuid4().hex
+            entity = self._dedup_salt
         return f"{self.event_type.value}:{self.source}:{entity}"
 ```
 
@@ -953,7 +981,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class ReviewDecision(StrEnum):
@@ -1220,7 +1248,7 @@ import json
 from collections.abc import Awaitable, Callable
 
 from domain.events import DocumentationEvent
-from memory.cockroachdb import execute, fetch_one
+from memory.cockroachdb import fetch_one
 
 EventHandler = Callable[[DocumentationEvent], Awaitable[None]]
 
@@ -1251,20 +1279,19 @@ router = EventRouter()
 
 
 async def store_event(event: DocumentationEvent) -> bool:
-    """Persist the event; returns False when a duplicate (dedup_key already stored)."""
-    existing = await fetch_one(
-        "SELECT id FROM documentation_events WHERE org_id = $1 AND dedup_key = $2",
-        event.org_id,
-        event.dedup_key,
-    )
-    if existing:
-        return False
-    await execute(
+    """Persist the event; returns False when a duplicate (dedup_key already stored).
+
+    Uses ``INSERT ... ON CONFLICT DO NOTHING`` so concurrent handlers can never
+    double-insert under the ``UNIQUE (org_id, dedup_key)`` constraint.
+    """
+    row = await fetch_one(
         """
         INSERT INTO documentation_events
             (org_id, event_type, source, repository, actor, payload,
              related_entities, priority, status, dedup_key)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        ON CONFLICT (org_id, dedup_key) DO NOTHING
+        RETURNING id
         """,
         event.org_id,
         event.event_type.value,
@@ -1277,7 +1304,7 @@ async def store_event(event: DocumentationEvent) -> bool:
         event.status.value,
         event.dedup_key,
     )
-    return True
+    return row is not None
 ```
 
 - [ ] **Step 5: Run tests to verify they pass**
@@ -1291,6 +1318,8 @@ Expected: 9 PASSED
 git add draftly/runtime/ draftly/tests/runtime/
 git commit -m "feat(draftly): event router with normalization and dedup"
 ```
+
+**Test-infra note (implemented + reviewed):** the 3 router tests run against the live cluster, so `draftly/tests/runtime/conftest.py` provides an `isolated_db` fixture — NOT `autouse=True` — that: (1) opens the pool (the module-global pool in `memory/cockroachdb` breaks across pytest-asyncio function-scoped loops, so each DB test closes it); (2) idempotently seeds `organizations` with `org_x` (the `documentation_events.org_id` FK requires it); (3) defensively sweeps `documentation_events` rows for `org_id='org_x' AND event_type='manual.*'` at setup AND teardown (decoupled from specific dedup keys; teardown cleanup keeps partial runs from leaking rows, setup sweep recovers from crashed runs so the `test_store_event_dedups` first-insert-True assertion stays repeatable). `test_event_router.py` opts in via `pytestmark = pytest.mark.usefixtures("isolated_db")`; the pure-unit `test_normalizers.py` never touches the DB.
 
 ---
 
@@ -1309,11 +1338,13 @@ git commit -m "feat(draftly): event router with normalization and dedup"
 from memory.chunking import chunk_text
 
 
-def test_chunk_text_splits_and_dedupes() -> None:
-    chunks = chunk_text("one\n\ntwo\n\ntwo")
+def test_chunk_text_splits_long_text() -> None:
+    chunks = chunk_text("one\n\ntwo\n\ntwo" * 100)
     assert len(chunks) > 1
     assert len(set(chunks)) == len(chunks)
 ```
+
+(NOTE: the ported `chunk_text` does NOT dedupe — it splits and drops empty chunks. The original plan input `"one\n\ntwo\n\ntwo"` produces a single chunk under `chunk_size=1000`; the corrected input produces multiple unique chunks.)
 
 `draftly/tests/memory/test_vector_store.py` (live DB; requires `REQUESTY_API_KEY` or will assert only structural behavior):
 
@@ -1335,11 +1366,18 @@ def test_normalize_url() -> None:
     reason="REQUESTY_API_KEY required for embedding calls",
 )
 async def test_hybrid_search_needs_schema() -> None:
+    from memory.cockroachdb import close_pool, get_pool
     from memory.vector_store import hybrid_search
 
-    results = await hybrid_search("org_x", "paginate results", k=5)
-    assert isinstance(results, list)
+    await get_pool()
+    try:
+        results = await hybrid_search("org_x", "paginate results", k=5)
+        assert isinstance(results, list)
+    finally:
+        await close_pool()
 ```
+
+(NOTE: the live-DB test wraps `get_pool()` in `try/finally: await close_pool()` per the established convention — the module-global asyncpg pool otherwise breaks across pytest-asyncio function-scoped loops. The hybrid test runs a real embedding call whenever `REQUESTY_API_KEY` is set.)
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -1349,6 +1387,8 @@ Expected: FAIL with `ModuleNotFoundError`
 - [ ] **Step 3: Port `draftly/memory/chunking.py` from `agent/src/memory/chunking.py`**
 
 Copy the file, then apply the import rewrite map (only `from src.memory.vector_store import store_embedding` → `from memory.vector_store import store_embedding`).
+
+(DEPENDENCY: the port imports `langchain_text_splitters`; add `langchain-text-splitters>=0.3.0` to `draftly/pyproject.toml` (agent declares it) and regenerate `uv.lock` via `uv lock` / `uv sync`.)
 
 - [ ] **Step 4: Port `draftly/memory/vector_store.py` from `agent/src/memory/vector_store.py`**
 
@@ -1377,16 +1417,55 @@ git commit -m "feat(draftly): port vector memory (vector_store, chunking)"
 
 - [ ] **Step 1: Write the failing tests**
 
-`draftly/tests/memory/test_memory_domains.py` (live DB):
+`draftly/tests/memory/test_memory_domains.py` (live DB) — requires the shared `draftly/tests/memory/conftest.py` fixture:
+
+`draftly/tests/memory/conftest.py`:
 
 ```python
-from memory.cockroachdb import close_pool, get_pool
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+import pytest_asyncio
+
+from memory.cockroachdb import close_pool, execute, get_pool
+
+
+@pytest_asyncio.fixture
+async def memory_db() -> AsyncIterator[None]:
+    """Fresh pool + org_x seed for live-DB memory tests.
+
+    ``memory.cockroachdb`` caches a module-global pool; pytest-asyncio runs
+    each test on a fresh function-scoped loop, so every DB test must close the
+    pool it opened. ``agent_memory``/``user_organizations`` FK into
+    ``organizations(clerk_org_id)``, so the org is seeded idempotently.
+    """
+    await get_pool()
+    await execute(
+        """
+        INSERT INTO organizations (clerk_org_id, clerk_org_name)
+        VALUES ($1, $1)
+        ON CONFLICT (clerk_org_id) DO NOTHING
+        """,
+        "org_x",
+    )
+    yield
+    await close_pool()
+```
+
+`draftly/tests/memory/test_memory_domains.py`:
+
+```python
+import pytest
+
+from memory.cockroachdb import fetch_one
 from memory.organizational import search_memory, store_memory
-from memory.users import create_clerk_user, get_user_by_clerk_id
+from memory.users import add_user_to_org, create_clerk_user
+
+pytestmark = pytest.mark.usefixtures("memory_db")
 
 
 async def test_organizational_memory_roundtrip() -> None:
-    await get_pool()
     memory_id = await store_memory(
         org_id="org_x",
         memory_type="organizational",
@@ -1397,21 +1476,38 @@ async def test_organizational_memory_roundtrip() -> None:
     assert memory_id is not None
 
     results = await search_memory(
-        org_id="org_x", memory_type="organizational", query="pagination"
+        org_id="org_x", memory_type="organizational", key_pattern="pagination"
     )
-    assert isinstance(results, list)
-    await close_pool()
+    assert any(r["id"] == memory_id for r in results)
+    assert any(json.loads(r["value"]) == {"limit": 25} for r in results)
 
 
 async def test_clerk_user_roundtrip() -> None:
-    await get_pool()
     user_id = await create_clerk_user("clerk_user_123", email="a@b.co", name="Ada")
-    fetched = await get_user_by_clerk_id("clerk_user_123")
+    fetched = await fetch_one(
+        "SELECT id::text AS id, email, name FROM clerk_users WHERE clerk_user_id = $1",
+        "clerk_user_123",
+    )
     assert fetched is not None
     assert fetched["id"] == user_id
     assert fetched["email"] == "a@b.co"
-    await close_pool()
+    assert fetched["name"] == "Ada"
+
+
+async def test_add_user_to_org() -> None:
+    user_id = await create_clerk_user("clerk_user_456", email="c@d.co", name="Bob")
+    link_id = await add_user_to_org("clerk_user_456", "org_x", role="org:member")
+    assert link_id is not None
+    row = await fetch_one(
+        "SELECT user_id::text AS user_id, org_id FROM user_organizations WHERE id = $1",
+        link_id,
+    )
+    assert row is not None
+    assert row["user_id"] == user_id
+    assert row["org_id"] == "org_x"
 ```
+
+(NOTES: ① `agent/src/memory/users.py` has NO `get_user_by_clerk_id` — the plan's original import was invented. Verify the clerk-user roundtrip via `fetch_one` on `clerk_users`, as above. ② `search_memory` takes `key_pattern`, not `query`. ③ The shared `memory_db` fixture owns pool lifecycle + `org_x` seeding for ALL tests/memory live-DB tests (Task 11 uses it too); asyncpg returns JSONB as `str`, so assert via `json.loads(r["value"])`. ④ `store_memory` uses `ON CONFLICT (org_id, key) DO UPDATE` and `create_clerk_user`/`add_user_to_org` are upsert-style, so re-runs are idempotent. ⑤ A second `tests/*/conftest.py` makes mypy report `Duplicate module named "conftest"` — resolved by `exclude = ["^tests/.*/conftest\\.py$"]` under `[tool.mypy]` in pyproject.toml.)
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -1449,18 +1545,21 @@ git commit -m "feat(draftly): port organizational + users memory domains"
 
 - [ ] **Step 1: Write the failing test**
 
-`draftly/tests/memory/test_episodes_reflections.py` (live DB):
+`draftly/tests/memory/test_episodes_reflections.py` (live DB) — uses the shared `memory_db` fixture from `draftly/tests/memory/conftest.py`:
 
 ```python
-from memory.cockroachdb import close_pool, get_pool
+import pytest
+
 from memory.episodes import store_episode
 from memory.reflections import store_reflection
 
+pytestmark = pytest.mark.usefixtures("memory_db")
+
 
 async def test_episode_and_reflection_roundtrip() -> None:
-    await get_pool()
     episode_id = await store_episode(
         org_id="org_x",
+        workflow_id="wf-test",
         source="slack",
         input_summary="User asked about pagination",
         outcome="resolved",
@@ -1471,10 +1570,12 @@ async def test_episode_and_reflection_roundtrip() -> None:
         org_id="org_x",
         lesson="Paginate all list endpoints at 25 by default",
         episode_id=episode_id,
+        confidence=0.9,
     )
     assert reflection_id is not None
-    await close_pool()
 ```
+
+(NOTES: the agent signatures require `workflow_id` on `store_episode` and `confidence` on `store_reflection` — the plan's original snippet omitted them. Re-runs are idempotent because `store_episode`/`store_reflection` are plain INSERTs keyed by DB-generated UUIDs.)
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -1512,35 +1613,40 @@ git commit -m "feat(draftly): port episodic + reflection memory domains"
 
 - [ ] **Step 1: Write the failing test**
 
-`draftly/tests/memory/test_reviewers_procedural.py` (live DB):
+`draftly/tests/memory/test_reviewers_procedural.py` (live DB) — uses the shared `memory_db` fixture:
 
 ```python
-from memory.cockroachdb import close_pool, get_pool
-from memory.procedural import create_workflow_run, get_workflow_run
-from memory.reviewers import create_reviewer, get_reviewers_for_org
+import pytest
+
+from memory.procedural import create_workflow, get_workflow
+from memory.reviewers import create_reviewer, get_reviewers_by_org
+
+pytestmark = pytest.mark.usefixtures("memory_db")
 
 
 async def test_reviewer_roundtrip() -> None:
-    await get_pool()
-    reviewer_id = await create_reviewer(
+    reviewer = await create_reviewer(
         org_id="org_x", name="Grace", email="grace@acme.co"
     )
+    reviewer_id = reviewer["id"]
     assert reviewer_id is not None
-    reviewers = await get_reviewers_for_org("org_x")
+    reviewers = await get_reviewers_by_org("org_x")
     assert any(r["id"] == reviewer_id for r in reviewers)
-    await close_pool()
 
 
-async def test_workflow_run_roundtrip() -> None:
-    await get_pool()
-    run_id = await create_workflow_run(
-        org_id="org_x", graph_state={}, node_name="start"
+async def test_workflow_roundtrip() -> None:
+    run_id = await create_workflow(
+        org_id="org_x", thread_id="thread-test", graph_state={}, current_node="start"
     )
     assert run_id is not None
-    run = await get_workflow_run(run_id)
+    run = await get_workflow(run_id)
     assert run is not None
-    await close_pool()
+    assert run["id"] == run_id
 ```
+
+(NOTES: the agent API is `create_reviewer` returning a serialized dict + `get_reviewers_by_org` (NOT `get_reviewers_for_org`), and `create_workflow(org_id, thread_id, graph_state, current_node="ingest")`/`get_workflow` (NOT `create_workflow_run`/`get_workflow_run`). The plan's original snippet invented those names — corrected above. `create_workflow` inserts into `agent_workflows` with status 'running'; re-runs accumulate UUID-keyed rows.)
+
+(COMMITTED AS `ab4585f` — ACCEPTED schema-driven test adaptations: ① `agent_workflows.thread_id` is a UUID FK to `support_threads(id)` (schema.sql:108), so the test seeds a `support_threads` row idempotently via `INSERT ... ON CONFLICT (org_id, channel_id, thread_id) DO NOTHING` (schema.sql:33) and passes the real UUID. ② `reviewers` has a partial unique index `(org_id, email) WHERE email IS NOT NULL` (schema.sql:190), so the test uses a per-run unique email `grace+{uuid4().hex[:8]}@acme.co`. REVIEW CARRY-FORWARD: tests accumulate `reviewers` + `agent_workflows` rows per run in the shared dev DB (no teardown; `memory_db` fixture does no cleanup). Follow-up: per-test scoped teardown (delete returned reviewer/workflow ids in `finally`) or fixture-level cleanup once more domain tests land. Untested (inherited coverage debt, ports byte-identical so low risk): `update_reviewer`/`delete_reviewer`/`get_active_reviewer_ids`/`get_reviewer_by_clerk_user`/`update_workflow`/`get_workflows_by_status`.)
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -2035,3 +2141,20 @@ git commit -m "ci(draftly): lint, typecheck, and live-CockroachDB test pipeline"
 **Placeholder scan:** No "TBD"/"similar to Task N" steps; every new file carries full code; every port names the exact `agent/` source path and the exact rewrite.
 
 **Type consistency:** `DocumentationEvent` uses `event_type: EventType`, `org_id: str`, `payload`, `dedup_key` consistently across Tasks 6, 8, 14, 15. `store_event` is the single persistence entry (Task 8) reused by routes (Task 14) and tests (Task 8, 15). `EventRouter.route(store=...)` matches Task 8 tests.
+
+## Review Carry-Forward Notes
+
+Seed-shape decisions taken in review, to keep in mind in later stages:
+
+- **Entity-less dedup (Task 6):** `DocumentationEvent.dedup_key` falls back to a cached per-instance salt for events without a payload `entity_id`/`id`, so distinct `MANUAL`/`SCHEDULED` events are never collapsed by `store_event`'s `UNIQUE (org_id, dedup_key)`. If SP4's scheduler wants explicit dedup of repeated scheduled runs, the scheduler must supply a deterministic `entity_id` (e.g. a job/run id).
+- **`occurred_at` dropped (Task 6):** the model records no occurrence timestamp; `documentation_events.created_at` (DB default) is the only time. If a later stage needs source-occurrence time, add a column + normalizer mapping at that point.
+- **String IDs vs UUID FKs (Task 7, SP5/SP6):** domain `*_id` fields (`event_id`, `run_id`, `evaluation_id`, `review_id`) are `str`, but `drift_records.event_id`, `evaluation_failures.evaluation_run_id`, `review_sessions.id` are UUID columns. Before SP5/SP6 serializers write these, define the exact column mapping per field (e.g. `run_id` → `evaluation_runs.agent_run_id` vs `.id`) and convert to `uuid.UUID` at the boundary.
+- **Severity vocabulary (Task 7, SP5):** `domain.impact.Severity` is `low/medium/high/critical`; `drift_records.severity CHECK` is `info/warning/critical`. Align one side when SP5 lands.
+- **`DocumentationPublication.decision` (Task 7):** inline `Literal["publish","draft","skip"]`; consider promoting to a named StrEnum before serializers reuse it.
+- **Task 8 `store_event`:** implement with `INSERT ... ON CONFLICT (org_id, dedup_key) DO NOTHING` (concurrent-safe dedup) rather than the SELECT-then-INSERT shown in the task body — the `UNIQUE` constraint backs it.
+- **`EventRouter.route` dispatch semantic (Task 8):** dispatch is UNCONDITIONAL — dedup guards persistence only. A redelivered webhook (same `dedup_key`) returns `False` from `store_event` but still runs handlers, enabling at-least-once processing with idempotent handlers (retry after a partial handler crash). Handlers must therefore be idempotent; a handler exception aborts remaining handlers and propagates (event stays `pending`; a future retry/queue layer is SP4 scope). Do not change to skip-dispatch-on-dup without revisiting the retry semantics.
+- **Live-DB test pattern (Task 8):** copy the `isolated_db` fixture approach (non-autouse, per-test pool close, org seed, event_type-scoped sweep at setup+teardown) for later live-DB test modules (Tasks 14–15).
+- **`reset_vector_store()` (Task 9, schedule for Tasks 12–13):** `get_vector_store()` caches loop-bound module globals (`_engine`/`_vector_store`). Tests close the asyncpg pool but not the vector store; a later function-scoped test on a fresh loop will hit "engine bound to a different loop". Add `reset_vector_store()` (mirroring `close_pool`) and call it in vector-store test teardown when Tasks 12–13 start reusing it.
+- **Paid embedding calls in tests (Task 9):** `test_hybrid_search_needs_schema` runs a real embedding call whenever `REQUESTY_API_KEY` is set (CI and dev machines pay per run, and it hard-fails — not skips — if the DB is unreachable while the key is set). If cost becomes a concern, amend the plan with a second gate (e.g. `DRAFTLY_RUN_PAID_TESTS`); the committed skipif is the current contract.
+- **`create_clerk_user` check-then-act (Task 10):** SELECT-then-INSERT inherited verbatim from agent; two concurrent creates for the same new `clerk_user_id` can race (one fails on `UNIQUE(clerk_user_id)`). When the "faithful port" constraint is lifted, replace with `ON CONFLICT (clerk_user_id) DO UPDATE ... RETURNING id`. `store_memory` is already atomic (`INSERT ... ON CONFLICT (org_id, key) DO UPDATE`).
+- **`store_memory` key scope quirk (Task 10/11):** uniqueness is `(org_id, key)` — re-storing the same key under a different `memory_type` keeps the original `memory_type`. Inherited from agent; remember when Task 11 layers episodic/procedural keys on the same org.
