@@ -1684,36 +1684,34 @@ git commit -m "feat(draftly): port reviewer + procedural memory domains"
 
 - [ ] **Step 1: Write the failing test**
 
-`draftly/tests/memory/test_organizations_consolidation.py` (live DB):
+`draftly/tests/memory/test_organizations_consolidation.py` (live DB) — uses the shared `memory_db` fixture:
 
 ```python
-from memory.cockroachdb import close_pool, get_pool
-from memory.consolidation import (
-    DEFAULT_SUMMARIZER,
-    consolidate_org_memory,
-)
-from memory.organizations import create_organization, get_organization_by_clerk_id
+import pytest
+
+from memory.cockroachdb import fetch_one
+from memory.consolidation import consolidate
+from memory.organizations import get_or_create_org_by_clerk
+
+pytestmark = pytest.mark.usefixtures("memory_db")
 
 
 async def test_organization_roundtrip() -> None:
-    await get_pool()
-    org_id = await create_organization(
-        clerk_org_id="clerk_org_xyz", clerk_org_name="Acme"
-    )
+    org_id = await get_or_create_org_by_clerk("clerk_org_xyz", "Acme")
     assert org_id == "clerk_org_xyz"
-    org = await get_organization_by_clerk_id("clerk_org_xyz")
-    assert org is not None
-    await close_pool()
+    row = await fetch_one(
+        "SELECT clerk_org_id FROM organizations WHERE clerk_org_id = $1",
+        "clerk_org_xyz",
+    )
+    assert row is not None
 
 
 async def test_consolidation_no_episodes() -> None:
-    await get_pool()
-    count = await consolidate_org_memory(
-        org_id="org_x", summarizer=DEFAULT_SUMMARIZER
-    )
+    count = await consolidate(org_id="org_x")
     assert count == 0
-    await close_pool()
 ```
+
+(NOTES: the agent API is `get_or_create_org_by_clerk(clerk_org_id, name)` returning `clerk_org_id` — the plan's original `create_organization`/`get_organization_by_clerk_id` were INVENTED, as was `consolidate_org_memory`/`DEFAULT_SUMMARIZER`; the real entry point is `consolidate(org_id)`. `get_or_create_org_by_clerk` is idempotent (lookup by clerk_org_id, then by clerk_org_name, then INSERT with a `UniqueViolationError` retry — `clerk_org_id` is UNIQUE in schema.sql:10). `test_consolidation_no_episodes`: `org_x` has no episodes, so `_batch_episodes` yields nothing and the LLM stub is never called → returns 0.)
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -1722,31 +1720,44 @@ Expected: FAIL with `ModuleNotFoundError`
 
 - [ ] **Step 3: Port `draftly/memory/organizations.py` from `agent/src/memory/organizations.py`**
 
-Copy the file, apply the import rewrite map (`src.database` → `memory.cockroachdb`). Keep `create_organization` and `get_organization_by_clerk_id` (and any other helpers) unchanged. If signatures differ from the test above, adapt the **test** to the real signatures.
+Copy the file, apply the import rewrite map (`src.database` → `memory.cockroachdb`). Keep ALL functions unchanged: `link_workflow_to_document`, `get_org_by_github`, `store_github_installation`, `remove_github_installation`, `get_or_create_org_by_clerk`, `list_github_installations`, `store_github_workflow`, `get_github_workflow_by_issue`, `update_github_workflow_status`, `get_org_by_slack`, `store_slack_workflow`, `update_slack_workflow_status`, `list_slack_installations`, `link_slack_installation`, `get_org_by_discord`, `store_discord_workflow`, `update_discord_workflow_status`, `is_discord_message_processed`. Note local `from src.database import execute` inside `remove_github_installation`/`update_github_workflow_status`/`update_slack_workflow_status`/`link_slack_installation` must also be rewritten to `memory.cockroachdb`.
 
 - [ ] **Step 4: Port `draftly/memory/consolidation.py` from `agent/src/memory/consolidation.py` with an LLM stub**
 
-Copy the file and apply the import rewrite map. The `from src.integrations.llm import call_llm_structured` import must be replaced (SP1 ships no LLM layer) — add a module-level stub and inject it:
+Copy the file and apply the import rewrite map:
+- `from src.config import settings` → `from config import settings`
+- `from src.database import fetch_all, transaction` → `from memory.cockroachdb import fetch_all, transaction`
+- `from src.memory.reflections import ...` → `from memory.reflections import ...`
 
-Replace the import with:
+The `from src.integrations.llm import call_llm_structured` import must be replaced (SP1 ships no LLM layer) — replace it with a module-level stub, keeping the rest of `consolidate(org_id)` byte-faithful:
 
 ```python
-from collections.abc import Awaitable, Callable
-
-DEFAULT_SUMMARIZER: Callable[[str], Awaitable[str]] = _summarize_not_implemented
+async def call_llm_structured(*args: object, **kwargs: object) -> tuple[None, str]:
+    raise NotImplementedError("LLM structured calls arrive in SP3")
 ```
 
-where `_summarize_not_implemented` raises `NotImplementedError("LLM summarization arrives in SP3")`. Adjust the consolidation functions so the summarizer is a parameter defaulting to `DEFAULT_SUMMARIZER`. If the agent version's structure makes this awkward, keep the agent module body intact and add an optional `summarizer: Callable[[str], Awaitable[str]] = DEFAULT_SUMMARIZER` keyword parameter to the public entry point.
+Keep the `consolidate(org_id)` signature and body unchanged. NOTE: it reads `settings.consolidation_batch_size` and `settings.llm_model` (llm_model already exists in draftly config).
 
-- [ ] **Step 5: Run test to verify it passes**
+- [ ] **Step 5: Add `consolidation_*` settings to `draftly/config.py`**
+
+(CARRY-FORWARD fix ② from the Task 5 review.) Mirror `agent/src/config.py:119-122`:
+
+```python
+    # Memory consolidation
+    consolidation_enabled: bool = False
+    consolidation_interval_hours: int = 6
+    consolidation_batch_size: int = 20
+```
+
+- [ ] **Step 6: Run test to verify it passes**
 
 Run: `uv run pytest tests/memory/test_organizations_consolidation.py -v`
-Expected: PASS
+Expected: PASS. Run twice to confirm repeatability.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
-git add draftly/memory/organizations.py draftly/memory/consolidation.py draftly/tests/memory/
+git add draftly/memory/organizations.py draftly/memory/consolidation.py draftly/config.py draftly/tests/memory/
 git commit -m "feat(draftly): port organizations + consolidation memory domains"
 ```
 
@@ -2158,3 +2169,5 @@ Seed-shape decisions taken in review, to keep in mind in later stages:
 - **Paid embedding calls in tests (Task 9):** `test_hybrid_search_needs_schema` runs a real embedding call whenever `REQUESTY_API_KEY` is set (CI and dev machines pay per run, and it hard-fails — not skips — if the DB is unreachable while the key is set). If cost becomes a concern, amend the plan with a second gate (e.g. `DRAFTLY_RUN_PAID_TESTS`); the committed skipif is the current contract.
 - **`create_clerk_user` check-then-act (Task 10):** SELECT-then-INSERT inherited verbatim from agent; two concurrent creates for the same new `clerk_user_id` can race (one fails on `UNIQUE(clerk_user_id)`). When the "faithful port" constraint is lifted, replace with `ON CONFLICT (clerk_user_id) DO UPDATE ... RETURNING id`. `store_memory` is already atomic (`INSERT ... ON CONFLICT (org_id, key) DO UPDATE`).
 - **`store_memory` key scope quirk (Task 10/11):** uniqueness is `(org_id, key)` — re-storing the same key under a different `memory_type` keeps the original `memory_type`. Inherited from agent; remember when Task 11 layers episodic/procedural keys on the same org.
+- **Task 12 test adaptations (committed `ab4585f`):** `agent_workflows.thread_id` is a UUID FK → the test seeds `support_threads` via `ON CONFLICT (org_id, channel_id, thread_id) DO NOTHING`; `reviewers` has a partial unique index `(org_id, email) WHERE email IS NOT NULL` → per-run unique email `grace+{uuid4 hex8}`. FOLLOW-UP: these tests accumulate `reviewers`/`agent_workflows` rows per run (no teardown; `memory_db` does no cleanup) — add per-test teardown (delete returned reviewer/workflow ids) or fixture cleanup once more domain tests land.
+- **Task 13 config (`config.py`):** must add `consolidation_enabled`/`consolidation_interval_hours`/`consolidation_batch_size` (mirror agent `config.py:119-122`); `consolidation.py` reads `consolidation_batch_size` and `llm_model` (already present). The LLM import becomes a raising stub until SP3. Port constraint note: `store_discord_workflow` inserts `discord_workflows.workflow_run_id` which lacks `ON DELETE CASCADE` — agent-faithful (see note ④), revisit at SP4.
