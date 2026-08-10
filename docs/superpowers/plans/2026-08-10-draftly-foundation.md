@@ -1802,6 +1802,8 @@ Expected: FAIL with `ModuleNotFoundError: No module named 'app'`
 
 Copy the file, apply the import rewrite map (`from src.config import settings` → `from config import settings`). Keep `ClerkAuthError`, `get_verified_token`, `require_admin_role`, `require_reviewer_role` unchanged.
 
+(CARRY-FORWARD fix ③ from the Task 5 review: `app/auth.py` is the first runtime consumer of PyJWT. Move `PyJWT>=2.10.0` from the `dev` dependency group to `project.dependencies` as `PyJWT[crypto]>=2.10.0` in `draftly/pyproject.toml` — the `[crypto]` extra pulls in `cryptography`, required for `jwt.PyJWKClient` RS256 verification — then run `uv lock`.)
+
 - [ ] **Step 4: Write `draftly/app/main.py`**
 
 SP1 shell — no flusher/traces/hill-climber yet:
@@ -1880,7 +1882,7 @@ async def list_events(
     org = token.get("org_id") or org_id
     rows = await fetch_all(
         """
-        SELECT id::text, event_type, source, repository, actor, priority, status, created_at
+        SELECT id::text, dedup_key, event_type, source, repository, actor, priority, status, created_at
         FROM documentation_events
         WHERE org_id = $1
         ORDER BY created_at DESC
@@ -1900,7 +1902,7 @@ async def ingest_event(
     return {"dedup_key": event.dedup_key}
 ```
 
-`draftly/app/routes/memory.py` (ported stats endpoint from `agent/src/api/routes/memory.py` — copy the module, rewrite imports `from src.database import ...` → `from memory.cockroachdb import ...` and `from src.api.auth import get_verified_token` → `from app.auth import get_verified_token`).
+`draftly/app/routes/memory.py` (ported from `agent/src/api/routes/memory.py` — copy the module, rewrite imports `from src.database import ...` → `from memory.cockroachdb import ...`, `from src.api.auth import get_verified_token` → `from app.auth import get_verified_token`, and the local `from src.memory.vector_store import search_similar` inside `search_memory` → `from memory.vector_store import search_similar`).
 
 `draftly/app/routes/drift.py`:
 
@@ -1949,7 +1951,7 @@ Expected: `{"status":"ok"}`
 - [ ] **Step 8: Commit**
 
 ```bash
-git add draftly/app/ draftly/tests/api/
+git add draftly/app/ draftly/tests/api/ draftly/pyproject.toml draftly/uv.lock
 git commit -m "feat(draftly): FastAPI shell with auth, health, events, memory, stubs"
 ```
 
@@ -1962,13 +1964,14 @@ git commit -m "feat(draftly): FastAPI shell with auth, health, events, memory, s
 
 - [ ] **Step 1: Write the failing test**
 
-`draftly/tests/api/test_api_routes.py` (monkeypatches auth; live DB for events/memory):
+`draftly/tests/api/test_api_routes.py` (dependency-overrides auth; live DB for events/memory):
 
 ```python
-from unittest.mock import AsyncMock, patch
+import pytest
 
 from fastapi.testclient import TestClient
 
+from app.auth import get_verified_token
 from app.main import app
 from domain.events import DocumentationEvent, EventType
 
@@ -1982,13 +1985,9 @@ MOCK_TOKEN = {
 
 @pytest.fixture(autouse=True)
 def patch_auth() -> None:
-    patcher = patch(
-        "app.routes.events.get_verified_token",
-        return_value=MOCK_TOKEN,
-    )
-    patcher.start()
+    app.dependency_overrides[get_verified_token] = lambda: MOCK_TOKEN
     yield
-    patcher.stop()
+    app.dependency_overrides.pop(get_verified_token, None)
 
 
 def test_events_ingest_and_list() -> None:
@@ -2014,34 +2013,24 @@ def test_drift_and_evaluation_stubs() -> None:
         assert client.get("/api/evaluations").json() == {"runs": []}
 ```
 
+(NOTES: the plan's original `unittest.mock.patch("app.routes.events.get_verified_token")` approach CANNOT work — FastAPI captures the dependency callable at route-definition time (`Depends(get_verified_token)`), so later module-level patching is a no-op and every authed route returns 401. Use `app.dependency_overrides[get_verified_token]` instead, as above. `store_event` returns `bool` and persists `dedup_key` (see Task 14 `list_events` SELECT, which now includes `dedup_key`).)
+
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `uv run pytest tests/api/test_api_routes.py -v`
-Expected: FAIL (either `get_verified_token` is called in `list_events`/`ingest_event` and rejects, or `MemoryError` on the events endpoint — confirm the auth path is being hit).
+Expected: FAIL with `ModuleNotFoundError: No module named 'app.routes'` (Task 15 runs after Task 14 lands) — or, if run post-Task-14, FAIL on the events ingest (e.g. the row is missing from the listing) — confirm the auth override is being honored (no 401).
 
-- [ ] **Step 3: Fix the auth-patch import target**
-
-If the failure shows `401 Client Error`, the patch target in the test is wrong — patch the dependency where FastAPI resolves it. Replace the module-level `patch` fixture with:
-
-```python
-@pytest.fixture(autouse=True)
-def patch_auth() -> None:
-    with patch("app.main.get_verified_token", return_value=MOCK_TOKEN):
-        yield
-```
-
-(only if Step 2's failure indicates the auth dependency was not overridden — otherwise keep the Step 1 version).
-
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 3: Run test to verify it passes**
 
 Run: `uv run pytest tests/api/test_api_routes.py -v`
-Expected: PASS
+Expected: PASS (run twice — ingest of the same `entity_id` is idempotent via `ON CONFLICT (org_id, dedup_key) DO NOTHING`, so re-runs still list the event).
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
 git add draftly/tests/api/test_api_routes.py
 git commit -m "test(draftly): API route coverage for events, drift, evaluations"
+```
 ```
 
 ---
