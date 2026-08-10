@@ -1711,7 +1711,7 @@ async def test_consolidation_no_episodes() -> None:
     assert count == 0
 ```
 
-(NOTES: the agent API is `get_or_create_org_by_clerk(clerk_org_id, name)` returning `clerk_org_id` — the plan's original `create_organization`/`get_organization_by_clerk_id` were INVENTED, as was `consolidate_org_memory`/`DEFAULT_SUMMARIZER`; the real entry point is `consolidate(org_id)`. `get_or_create_org_by_clerk` is idempotent (lookup by clerk_org_id, then by clerk_org_name, then INSERT with a `UniqueViolationError` retry — `clerk_org_id` is UNIQUE in schema.sql:10). `test_consolidation_no_episodes`: `org_x` has no episodes, so `_batch_episodes` yields nothing and the LLM stub is never called → returns 0.)
+(NOTES: the agent API is `get_or_create_org_by_clerk(clerk_org_id, name)` returning `clerk_org_id` — the plan's original `create_organization`/`get_organization_by_clerk_id` were INVENTED, as was `consolidate_org_memory`/`DEFAULT_SUMMARIZER`; the real entry point is `consolidate(org_id)`. `get_or_create_org_by_clerk` is idempotent (lookup by clerk_org_id, then by clerk_org_name, then INSERT with a `UniqueViolationError` retry — `clerk_org_id` is UNIQUE in schema.sql:10). COMMITTED `68f7421` + `491d014`: `test_consolidation_no_episodes` runs `consolidate` against a DEDICATED idempotently-seeded org `org_no_episodes` (not `org_x`) so the "zero episodes" path is decoupled from shared-dev-DB episode state — `org_x` may hold episodes whose reflections make `NOT EXISTS` yield an empty batch, silently masking the stub. With zero episodes `_batch_episodes` yields nothing and the LLM stub is never called → returns 0.)
 
 - [ ] **Step 2: Run test to verify it fails**
 
