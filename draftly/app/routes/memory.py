@@ -141,7 +141,7 @@ async def memory_versions(
     org_id = token.get("org_id")
     if not org_id or not key:
         return []
-    return await fetch_all(
+    rows = await fetch_all(
         """
         SELECT v.version, v.value, v.source, v.confidence,
                v.superseded_at::text as superseded_at
@@ -153,3 +153,4 @@ async def memory_versions(
         org_id,
         key,
     )
+    return [dict(row) for row in rows]
