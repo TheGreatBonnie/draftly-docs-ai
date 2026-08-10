@@ -1,6 +1,6 @@
 import pytest
 
-from memory.cockroachdb import fetch_one
+from memory.cockroachdb import execute, fetch_one
 from memory.consolidation import consolidate
 from memory.organizations import get_or_create_org_by_clerk
 
@@ -18,5 +18,12 @@ async def test_organization_roundtrip() -> None:
 
 
 async def test_consolidation_no_episodes() -> None:
-    count = await consolidate(org_id="org_x")
+    await execute(
+        """
+        INSERT INTO organizations (clerk_org_id, clerk_org_name)
+        VALUES ('org_no_episodes', 'org_no_episodes')
+        ON CONFLICT (clerk_org_id) DO NOTHING
+        """,
+    )
+    count = await consolidate(org_id="org_no_episodes")
     assert count == 0
