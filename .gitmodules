@@ -4,3 +4,6 @@
 [submodule "frontend"]
 	path = frontend
 	url = https://github.com/TheGreatBonnie/draftly-ai-agent-frontend.git
+[submodule "draftly-docs-agent"]
+	path = draftly-docs-agent
+	url = https://github.com/TheGreatBonnie/draftly-ai-docs-agent.git
