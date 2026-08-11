@@ -27,9 +27,10 @@ This document outlines a comprehensive implementation plan for the "Art of Loop 
 
 ### Loop 1: Agent Loop ✅ IMPLEMENTED
 
-**Location**: `src/agents/graph.py`
+**Location**: `agent/src/agents/graph.py`
 
-The LangGraph graph implements a linear pipeline with 8 nodes:
+The LangGraph graph implements a deterministic pipeline with 10 nodes
+(8 pipeline nodes + `collect_trace` + `reflect`):
 
 ```
 ┌─────────┐     ┌─────────────────┐     ┌──────────┐     ┌────────────┐
@@ -39,27 +40,33 @@ The LangGraph graph implements a linear pipeline with 8 nodes:
                                                                 ▼
 ┌──────────┐     ┌─────────────┐     ┌───────────────┐     ┌────────────┐
 │ publish  │◀────│human_review │◀────│  ai_review    │◀────│ write_docs │
-└──────────┘     └─────────────┘     └───────────────┘     └────────────┘
+└────┬─────┘     └──────┬──────┘     └───────────────┘     └────────────┘
+     │ (approve)        │ (reject)
+     │                  ▼
+     │        ┌─────────────────┐
+     └───────▶│  collect_trace  │────▶│ reflect │────▶ END
+              └─────────────────┘     └─────────┘
 ```
 
 **Strengths**:
 
-- Clear separation of concerns across 8 nodes
+- Clear separation of concerns across 10 nodes
 - Conditional routing based on rubric evaluation
 - Human-in-the-loop via `interrupt()` + `Command(resume=...)`
 - Memory retrieval for context
+- Node-level tracing via `_wrap_node_with_tracing()` on all 8 pipeline nodes + reflect
+- Post-run reflection: every run is recorded as an episode and distilled into a durable lesson (`reflect` node)
 
 **Gaps**:
 
 - No parallel execution of independent tasks
 - Limited tool diversity for complex research
-- No trace collection for performance analysis
 
 ---
 
 ### Loop 2: Verification Loop ⚠️ PARTIALLY IMPLEMENTED
 
-**Location**: `src/agents/nodes/review.py` + `src/agents/middleware/rubric.py`
+**Location**: `agent/src/agents/nodes/review.py` + `agent/src/agents/middleware/rubric.py`
 
 **Current Implementation**:
 
@@ -69,8 +76,8 @@ The LangGraph graph implements a linear pipeline with 8 nodes:
 
 **Recent Enhancement** (Phase 1 Complete):
 
-- ✅ Deterministic verification layer (`src/agents/verification/deterministic.py`)
-- ✅ Verification pipeline (`src/agents/verification/pipeline.py`)
+- ✅ Deterministic verification layer (`agent/src/agents/verification/deterministic.py`)
+- ✅ Verification pipeline (`agent/src/agents/verification/pipeline.py`)
 - ✅ Updated review node with combined checks
 
 **Remaining Gaps**:
@@ -81,9 +88,9 @@ The LangGraph graph implements a linear pipeline with 8 nodes:
 
 ---
 
-### Loop 3: Event-Driven Loop ✅ IMPLEMENTED
+### Loop 3: Event-Driven Loop ✅ CORE IMPLEMENTED (Phase 2 NOT STARTED)
 
-**Location**: `src/agents/runners/` + `src/api/routes/github.py`
+**Location**: `agent/src/agents/runners/` + `agent/src/api/routes/github.py`
 
 **Current Implementation**:
 
@@ -102,15 +109,13 @@ The LangGraph graph implements a linear pipeline with 8 nodes:
 
 ---
 
-### Loop 4: Hill-Climbing Loop ❌ NOT IMPLEMENTED
+### Loop 4: Hill-Climbing Loop ✅ IMPLEMENTED
 
-**Missing Components**:
-
-- ❌ Trace collection and storage
-- ❌ Production performance analysis
-- ❌ Automatic prompt/tool optimization
-- ❌ Harness improvement pipeline
-- ❌ Human review for harness changes
+Implemented in Phase 3 (see below): trace collection/storage, LLM trace
+analysis, improvement proposal generation, human review (10 API endpoints),
+and config application — all complete with startup seeding and lifecycle
+wiring. Remaining hardening items: trace sampling/compression, A/B rollout of
+approved improvements, and richer per-verification-type performance metrics.
 
 ---
 
@@ -158,7 +163,7 @@ Each loop level adds compounding value:
 
 #### 1.1 Deterministic Verification Layer
 
-**File**: `src/agents/verification/deterministic.py`
+**File**: `agent/src/agents/verification/deterministic.py`
 
 ```python
 class DeterministicVerifier:
@@ -181,7 +186,7 @@ class DeterministicVerifier:
 
 #### 1.2 Verification Pipeline
 
-**File**: `src/agents/verification/pipeline.py`
+**File**: `agent/src/agents/verification/pipeline.py`
 
 ```python
 async def run_verification_pipeline(
@@ -200,7 +205,7 @@ async def run_verification_pipeline(
 
 #### 1.3 Updated Review Node
 
-**File**: `src/agents/nodes/review.py`
+**File**: `agent/src/agents/nodes/review.py`
 
 Enhanced `ai_review_node_hybrid()` to:
 
@@ -213,7 +218,7 @@ Enhanced `ai_review_node_hybrid()` to:
 
 #### 1.4 Human-as-Judge Integration
 
-**File**: `src/agents/verification/human_judge.py` (planned)
+**File**: `agent/src/agents/verification/human_judge.py` (planned)
 
 ```python
 async def human_judge_review(
@@ -226,7 +231,7 @@ async def human_judge_review(
 
 #### 1.5 Rubric A/B Testing
 
-**File**: `src/agents/verification/experiments.py` (planned)
+**File**: `agent/src/agents/verification/experiments.py` (planned)
 
 ```python
 async def run_rubric_experiment(
@@ -241,7 +246,11 @@ async def run_rubric_experiment(
 
 ## Phase 2: Enhance Loop 3 (Event-Driven)
 
-### Status: 🔄 IN PROGRESS
+### Status: ⏸️ NOT STARTED (deferred)
+
+The event-driven core is implemented; every Phase 2 item remains planned only
+(no `cron.py`, `event_queue.py`, or `retry.py` exists, and the GitHub webhook
+handles only `installation` and `issues` events).
 
 ### Current Implementation
 
@@ -249,16 +258,16 @@ The codebase already has robust event-driven triggers:
 
 | Trigger          | File                                   | Status         |
 | ---------------- | -------------------------------------- | -------------- |
-| Slack messages   | `src/agents/runners/slack_runner.py`   | ✅ Implemented |
-| Discord messages | `src/agents/runners/discord_runner.py` | ✅ Implemented |
-| GitHub issues    | `src/agents/runners/github_runner.py`  | ✅ Implemented |
-| GitHub webhooks  | `src/api/routes/github.py`             | ✅ Implemented |
+| Slack messages   | `agent/src/agents/runners/slack_runner.py`   | ✅ Implemented |
+| Discord messages | `agent/src/agents/runners/discord_runner.py` | ✅ Implemented |
+| GitHub issues    | `agent/src/agents/runners/github_runner.py`  | ✅ Implemented |
+| GitHub webhooks  | `agent/src/api/routes/github.py`             | ✅ Implemented |
 
 ### What's Missing
 
 #### 2.1 Cron Job Support
 
-**File**: `src/integrations/cron.py` (planned)
+**File**: `agent/src/integrations/cron.py` (planned)
 
 ```python
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -294,7 +303,7 @@ async def run_scheduled_pipeline(org_id: str, channel_id: str, trigger_type: str
 
 #### 2.2 GitHub Release/PR Event Handling
 
-**File**: `src/api/routes/github.py` (extend existing)
+**File**: `agent/src/api/routes/github.py` (extend existing)
 
 Add handlers for additional GitHub events:
 
@@ -323,7 +332,7 @@ if event_type == "pull_request" and payload.get("action") == "closed":
 
 #### 2.3 Event Prioritization
 
-**File**: `src/integrations/event_queue.py` (planned)
+**File**: `agent/src/integrations/event_queue.py` (planned)
 
 ```python
 from enum import Enum
@@ -359,7 +368,7 @@ class EventQueue:
 
 #### 2.4 Rate Limiting and Retry Logic
 
-**File**: `src/integrations/retry.py` (planned)
+**File**: `agent/src/integrations/retry.py` (planned)
 
 ```python
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -417,7 +426,7 @@ All components implemented in a single session (10 tasks via subagent-driven dev
 │         │                               ┌──────────────┐               │
 │         │                               │    Human     │               │
 │         │                               │   Review     │               │
-│         │                               │  (7 API      │               │
+│         │                               │  (10 API     │               │
 │         │                               │  endpoints)  │               │
 │         │                               └──────────────┘               │
 │         │                                       │                       │
@@ -437,7 +446,7 @@ All components implemented in a single session (10 tasks via subagent-driven dev
 
 ### 3.1 Trace Collection System
 
-**File**: `src/analytics/traces.py`
+**File**: `agent/src/analytics/traces.py`
 
 ```python
 @dataclass
@@ -510,7 +519,7 @@ class TraceCollector:
 
 ### 3.2 Trace Analysis Agent
 
-**File**: `src/analytics/analyzer.py`
+**File**: `agent/src/analytics/analyzer.py`
 
 ```python
 ANALYSIS_PROMPT = """You are an agent performance analyst. Analyze these execution traces
@@ -562,7 +571,7 @@ def _parse_json_response(response: str) -> dict[str, Any]:
 
 ### 3.3 Harness Improvement Pipeline
 
-**File**: `src/analytics/improver.py`
+**File**: `agent/src/analytics/improver.py`
 
 ```python
 @dataclass
@@ -602,9 +611,9 @@ async def update_proposal_status(proposal_id, status, reviewed_by=None, reason="
 
 ### 3.4 Human Review for Harness Changes
 
-**File**: `src/api/routes/improvements.py`
+**File**: `agent/src/api/routes/improvements.py`
 
-**7 endpoints** (mounted at `/api` prefix):
+**10 endpoints** (mounted at `/api` prefix):
 
 | Endpoint                              | Method | Description                                 |
 | ------------------------------------- | ------ | ------------------------------------------- |
@@ -615,12 +624,18 @@ async def update_proposal_status(proposal_id, status, reviewed_by=None, reason="
 | `/prompts/active`                     | GET    | Active prompt versions for an org           |
 | `/rubrics/active`                     | GET    | Active rubric versions for an org           |
 | `/tools/config`                       | GET    | Active tool configurations for an org       |
+| `/improvements/token/{token}`         | GET    | Proposal detail via HMAC token (no JWT)     |
+| `/improvements/token/{token}/action`  | GET    | Approve/reject via HMAC token link          |
+| `/improvements/token/{token}/action`  | POST   | Approve/reject via HMAC token link          |
 
-All endpoints require Clerk JWT verification via `get_verified_token` dependency.
+The 7 config endpoints require Clerk JWT verification via
+`get_verified_token` dependency. The 3 token endpoints use time-limited HMAC
+review tokens (`agent/src/security/tokens.py`) for Slack/email quick actions and
+require no JWT.
 
 ### 3.5 Hill-Climbing Trigger
 
-**File**: `src/analytics/hill_climber.py`
+**File**: `agent/src/analytics/hill_climber.py`
 
 ```python
 class HillClimber:
@@ -644,7 +659,7 @@ class HillClimber:
 
 ### 3.6 Startup Seeding
 
-**File**: `src/analytics/seed.py`
+**File**: `agent/src/analytics/seed.py`
 
 On first run, `seed_all_versions(org_id)` populates version 1 of all prompt and rubric configs:
 
@@ -663,48 +678,55 @@ Each seed is idempotent — checks if version 1 already exists before inserting.
 
 ### 4.1 Graph State Updates
 
-**File**: `src/agents/state.py`
+**File**: `agent/src/agents/state.py`
 
-Added two new fields to `DocumentationState` TypedDict:
+Added five fields to `DocumentationState` TypedDict:
 
 ```python
-"_node_traces": list[NodeTrace]
+"_node_traces": list[NodeTrace]        # populated by tracing wrappers
 "_trace_collected": bool
+"episode_id": str                      # episodic record of the run
+"reflection_id": str                   # linked distilled lesson
+"_reflected": bool
 ```
 
 ### 4.2 Graph Tracing Integration
 
-**File**: `src/agents/graph.py`
+**File**: `agent/src/agents/graph.py`
 
 Key integration points:
 
 1. **Module-level collector** via `set_trace_collector()` — called during app lifespan
-2. **`_wrap_node_with_tracing()`** — wraps all 8 graph nodes to capture timing + errors in `state["_node_traces"]`
+2. **`_wrap_node_with_tracing()`** — wraps all 8 pipeline nodes + `reflect` to capture timing + errors in `state["_node_traces"]`
 3. **`collect_trace_node()`** — terminal node that builds `AgentTrace` from state and calls `_trace_collector.collect()`
-4. **Routing**: All terminal paths (`reject`/`approved`/`publish`) route through `collect_trace` before `END`
+4. **`reflect_node`** — runs after `collect_trace` on every completed run; distills a durable lesson and links it to the run's episode
+5. **Routing**: Terminal paths (`reject`/`approved`/`publish`) route through `collect_trace` → `reflect` before `END`
 
 ```python
 def build_hybrid_graph() -> StateGraph:
     graph = StateGraph(DocumentationState)
-    # 8 nodes wrapped with _wrap_node_with_tracing
+    # 8 pipeline nodes wrapped with _wrap_node_with_tracing
     graph.add_node("collect_trace", collect_trace_node)
+    graph.add_node("reflect", _wrap_node_with_tracing("reflect", reflect_node))
     graph.set_entry_point("ingest")
     # Standard edges: ingest → memory_retrieve → research → synthesize → write_docs → ai_review
     # Conditional: ai_review → human_review | research | write_docs | publish
     # Conditional: human_review → publish (approve) | collect_trace (reject) | write_docs (revise)
-    # publish → collect_trace → END
+    # publish → collect_trace → reflect → END
 ```
 
 ### 4.3 App Lifespan Wiring
 
-**File**: `src/api/app.py`
+**File**: `agent/src/api/app.py`
 
-FastAPI lifespan initializes trace collection + hill-climbing on startup:
+FastAPI lifespan initializes trace collection + hill-climbing on startup
+(and also starts the trace retention loop and event flusher):
 
 ```python
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await get_pool()
+    await start_trace_retention()  # periodic purge of expired traces
     trace_collector = TraceCollector(flush_threshold=settings.trace_analysis_interval)
     hill_climber = HillClimber(trace_collector, org_id="", analysis_interval=settings.trace_analysis_interval)
     set_trace_collector(trace_collector)
@@ -716,24 +738,26 @@ async def lifespan(app: FastAPI):
     trace_collector.set_on_flush_callback(on_flush)
     yield
     await trace_collector.flush()  # flush remaining on shutdown
+    await stop_trace_retention()
     await close_pool()
 ```
 
 - Buffer-based flush: traces stored when threshold reached (configurable via `trace_analysis_interval`)
 - `on_flush` callback triggers hill-climbing analysis cycle when counter threshold is hit
+- Trace retention loop (`start_trace_retention`/`stop_trace_retention` in `agent/src/analytics/traces.py`) purges traces older than `trace_retention_days`
 - Remaining traces flushed on shutdown
 
 ### 4.4 Test Results
 
 ```
-232/233 tests pass (1 pre-existing failure in test_github_webhook)
-ruff clean (2 pre-existing errors in discord.py and users.py)
-mypy: only pre-existing errors remain (0 new from Loop 4 changes)
+At the time of Loop 4: 232/233 tests pass (1 pre-existing failure in test_github_webhook)
+Current suite: 483 test functions across tests/ (reflect, episodes, reflections,
+consolidation, events, metrics, verification, monitor routes, and more added since)
 ```
 
-### 4.2 Database Schema Updates
+### 4.5 Database Schema Updates
 
-**File**: `infrastructure/cockroachdb/migrations/013_loop_engineering.sql`
+**File**: `agent/infrastructure/cockroachdb/migrations/013_loop_engineering.sql`
 
 **5 tables** added:
 
@@ -808,29 +832,28 @@ CREATE TABLE tool_configs (
 CREATE INDEX idx_tool_configs_org_name ON tool_configs (org_id, name);
 ```
 
-### 4.3 Configuration Updates
+### 4.6 Configuration Updates
 
-**File**: `src/config.py` (modify)
+**File**: `agent/src/config.py` (modify)
 
 ```python
 class Settings(BaseSettings):
     # ... existing settings ...
 
     # Hill-climbing
-    analysis_model: str = "anthropic/claude-sonnet-4-6"
-    trace_analysis_interval: int = 100  # Analyze every N traces
+    analysis_model: str = "tensorx/deepseek-v4-flash"  # Analyze every N traces
+    trace_analysis_interval: int = 100
     auto_apply_improvements: bool = False  # Require human approval
     trace_retention_days: int = 90  # Keep traces for 90 days
-
-    # Event-driven
-    cron_enabled: bool = False
-    github_webhooks_enabled: bool = False
-    event_queue_size: int = 1000
 
     # Verification
     deterministic_verification_enabled: bool = True
     max_verification_issues_per_type: int = 10
 ```
+
+Note: the originally planned event-driven settings (`cron_enabled`,
+`github_webhooks_enabled`, `event_queue_size`) were never added — Loop 3
+Phase 2 remains deferred.
 
 ---
 
@@ -838,9 +861,9 @@ class Settings(BaseSettings):
 
 ### Migration 013: Loop Engineering Tables
 
-```sql
--- File: infrastructure/cockroachdb/migrations/013_loop_engineering.sql
+**5 tables** (`agent/infrastructure/cockroachdb/migrations/013_loop_engineering.sql`):
 
+```sql
 -- Agent traces for hill-climbing analysis
 CREATE TABLE agent_traces (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -896,7 +919,30 @@ CREATE TABLE rubric_versions (
 );
 
 CREATE INDEX idx_rubrics_org_criterion ON rubric_versions (org_id, criterion_name);
+
+-- Tool configuration registry (allows dynamic tool registration)
+CREATE TABLE tool_configs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id STRING NOT NULL,
+    name STRING NOT NULL,
+    description STRING NOT NULL,
+    implementation_type STRING NOT NULL,
+    config JSONB NOT NULL,
+    enabled BOOLEAN DEFAULT true,
+    version INT NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX idx_tool_configs_org_name ON tool_configs (org_id, name);
 ```
+
+### Related Schema Additions (later migrations)
+
+- **014** — `agent_events` (structured event telemetry for the dashboard)
+- **016** — memory domains: `episodes`, `reflections`, `memory_links` (episodic record + distilled lessons per run, reflect node)
+- **017** — FK from `agent_trace_nodes.trace_id` → `agent_traces.id` (ON DELETE CASCADE, post-retention-purge fix)
+- **018** — `agent_memory_versions` (versioned organizational memory)
+- **020** — `escalated` status added to `support_threads` status check
 
 ---
 
@@ -998,11 +1044,22 @@ Also added `"extra": "ignore"` to pydantic `model_config` to allow env var overr
 - ✅ Trace analysis agent (LLM-based with \_summarize_traces, \_parse_json_response)
 - ✅ Improvement generation (LLM proposal generation + DB storage)
 - ✅ Improvement application (prompt/rubric/tool version management)
-- ✅ Human review API (7 endpoints for list/detail/approve/reject + config browsing)
+- ✅ Human review API (10 endpoints: 7 list/detail/approve/reject + config browsing, 3 HMAC token-based)
 - ✅ Graph tracing wrappers (node timing, collect_trace terminal node)
 - ✅ App lifespan wiring (TraceCollector + HillClimber initialization)
 - ✅ Startup seeding (version 1 prompt/rubric configs)
-- ✅ Full test suite (232/233 pass), ruff + mypy clean
+- ✅ Full test suite (232/233 pass at the time), ruff + mypy clean
+
+### After Week 6: Post-Doc Additions (COMPLETED)
+
+- ✅ `reflect` node — every run distills a durable lesson into `reflections`, linked to its `episodes` record
+- ✅ Trace retention loop (`start_trace_retention`/`stop_trace_retention`, `trace_retention_days`) wired into lifespan
+- ✅ `analytics/events.py` — structlog telemetry → `agent_events` (buffer + background flusher)
+- ✅ `analytics/metrics.py` — ADLC §4 metric families (Agent Quality, Execution, Product) + `/api/metrics/*`
+- ✅ `analytics/consolidation_loop.py` — background memory consolidation (`consolidation_enabled`)
+- ✅ HMAC token endpoints for improvement proposals (`/api/improvements/token/*`) for Slack/email quick actions
+- ✅ `notify_improvement_proposals` — reviewer notifications when proposals are created
+- ✅ Dashboard telemetry routes (`/api/activity/*`) + suite grown to 483 test functions
 
 ---
 
@@ -1012,8 +1069,8 @@ This implementation plan provides a structured approach to implementing the "Art
 
 **Key Principles**:
 
-1. **Start with what works**: Loop 1 and Loop 3 are already implemented
-2. **Enhance incrementally**: Phase 1 (Loop 2) is complete
+1. **Start with what works**: Loop 1 and the Loop 3 event-driven core are already implemented
+2. **Enhance incrementally**: Phase 1 (Loop 2) is complete; Phase 2 (Loop 3) is deferred
 3. **Build the feedback loop**: Loop 4 creates continuous improvement
 4. **Keep humans in the loop**: All improvements require human approval
 

@@ -26,43 +26,139 @@ full table map.
 
 ## Architecture
 
+**Diagram 1 — Execution Pipeline.** Support requests enter from four
+channels and move through the LangGraph node chain; `memory_retrieve` is
+where memory is read, `publish` / `collect_trace` / `reflect` are where it's
+written. `ai_review` routes: a passing rubric goes to human review, while
+`needs_revision` re-runs `write_docs` and `research_needed` re-runs
+`research`. Human review is a pause point — the graph resumes with an
+approve, reject, or revise decision; reject skips publish but still reaches
+`collect_trace` / `reflect`.
+
 ```text
-                 Slack • Discord • GitHub Issues • CLI
-                              │
-                              ▼
-                    ingest → memory_retrieve
-                              │
-                   research → synthesize → write_docs
-                              │
-                    ai_review → human_review
-                              │
-                     publish → collect_trace → reflect
-                              │
-                              ▼
-               Agent Memory (src/memory/)
-        ┌─────────────┬──────────────┬─────────────┐
-        ▼             ▼              ▼             ▼
-  vector_store    organizational   episodic    reflections
-  (embeddings)    (agent_memory)   (episodes)   (reflections)
-        │             │              │             │
-        └─────────────┴──────┬───────┴─────────────┘
-                             ▼
-                        CockroachDB
-              (Distributed Vector Index + Managed MCP)
+
+        +----------------------------------+
+        |          Input Channels          |
+        |   Slack / Discord / GitHub / CLI |
+        +----------------------------------+
+                          |
+                          v
+        +----------------------------------+
+        |        Ingest / Retrieve         |
+        |    ingest ---> memory_retrieve   |
+        +----------------------------------+
+                          |
+                          v
+        +----------------------------------+
+        |             Generate             |
+        |  research ---> synthesize --->   |
+        |            write_docs            |
+        +----------------------------------+
+                          |
+                          v
+        +----------------------------------+
+        |              Review              |
+        |             ai_review            |
+        +----------------------------------+
+                          |
+        +-----------+-----------+-----------+
+        |           |           |           |
+    needs fix   needs       approved    approved
+    (re-write)  research    (human)     (direct)
+        |           |           |           |
+        v           v           v           v
++----------+  +----------+  +----------+  +----------+
+| write_   |  | research |  | human_   |  | publish  |
+| docs     |  | (re-run) |  | review   |  | (direct) |
++----+-----+  +----+-----+  +----+-----+  +----+-----+
+     |            |            |            |
+     +------+-----+            +------+-----+
+            |                        |
+            |                        v
+            +----> back to    +-----------+
+                  Generate    |  Persist  |
+                  (loop)      | publish ->|
+                              | collect_  |
+                              | trace ->  |
+                              | reflect   |
+                              +-----------+
+
+```
+
+**Diagram 2 — Memory Domain Architecture.** The seven memory domains living
+under `agent/src/memory/` (see the Memory Domains table below for tables and
+modules). Consolidation isn't drawn here — it's a background loop, described
+separately, that folds Episodic memory into Reflection memory.
+
+```text
++------------------------------------------------+
+|        Agent Memory (agent/src/memory/)        |
+|------------------------------------------------|
+|                                                |
+|    +----------+  +----------+  +----------+    |
+|    | Semantic |  | Episodic |  | Reviewer |    |
+|    +----------+  +----------+  +----------+    |
+|                                                |
+|    +----------+  +----------+  +----------+    |
+|    |Reflection|  | Workflow |  |  Trace   |    |
+|    +----------+  +----------+  +----------+    |
+|                                                |
+|                  +----------+                  |
+|                  | Artifact |                  |
+|                  +----------+                  |
+|                                                |
+|        (background) consolidation folds        |
+|      Episodic experience into Reflection       |
++------------------------------------------------+
+                        |
+                        v
+             CockroachDB (Diagram 3)
+```
+
+**Diagram 3 — Persistent Storage.** All seven domains share one CockroachDB
+cluster. The agent writes via SQL (`publish`, `collect_trace`, `reflect`),
+reads via hybrid semantic search (`memory_retrieve`), and inspects read-only
+through the Cloud Managed MCP Server.
+
+```text
+    +------------------------------------------+
+    |            Agent Memory Layer            |
+    +------------------------------------------+
+                        |
+             +-------+--+----------+
+             |          |          |
+            write      read     read-only
+            (SQL)     (hybrid)    (MCP)
+             |          |          |
+             v          v          v
+    +------------------------------------------+
+    |               CockroachDB                |
+    |------------------------------------------|
+    | Distributed vector index                 |
+    | (CSPANN over embeddings, 3072-dim)       |
+    |                                          |
+    | Cloud Managed MCP Server                 |
+    | (read-only, audited SQL)                 |
+    |------------------------------------------|
+    | Episodic / Semantic / Reviewer /         |
+    | Reflection / Workflow / Trace /          |
+    | Artifact all in one cluster              |
+    | (see Memory Domains table)               |
+    +------------------------------------------+
 ```
 
 The graph (`agent/src/agents/graph.py`) is a deterministic workflow:
 ingest → memory_retrieve → research → synthesize → write_docs → ai_review →
 human_review → publish → collect_trace → reflect.
 
-| Node | Memory role |
-|------|-------------|
-| `ingest` | Creates the support thread (status `open`) and initializes memory state keys |
-| `memory_retrieve` | Reads memory: hybrid search, episodic threads, organizational patterns, reviewer feedback, MCP schema + verified resolutions |
-| `publish` | Writes memory: organizational memory (versioned upsert), reviewer feedback, audit log, chunked embeddings; resolves the thread |
-| `collect_trace` | Persists per-node execution telemetry (`agent_traces`, `agent_trace_nodes`) |
-| `reflect` | Distills one durable lesson per run into `reflections` and links it to the episode |
-| (background) | Optional consolidation loop (`consolidation_enabled`, default off) batches episodes into higher-level memories |
+| Node              | Memory role                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ingest`          | Creates the support thread (status `open`) and initializes memory state keys                                                   |
+| `memory_retrieve` | Reads memory: hybrid search, episodic threads, organizational patterns, reviewer feedback, MCP schema + verified resolutions   |
+| `publish`         | Writes memory: organizational memory (versioned upsert), reviewer feedback, audit log, chunked embeddings; resolves the thread |
+| `collect_trace`   | Persists per-node execution telemetry (`agent_traces`, `agent_trace_nodes`)                                                    |
+| `reflect`         | Distills one durable lesson per run into `reflections` and links it to the episode                                             |
+| (background)      | Optional consolidation loop (`consolidation_enabled`, default off) batches episodes into higher-level memories                 |
 
 ---
 
@@ -73,16 +169,16 @@ corrections, Reflection = lessons, Workflow = execution, Trace = telemetry,
 Artifact = output** — all stored in the same CockroachDB cluster, with
 consolidation folding repeated experience into durable knowledge.
 
-| Domain | Tables | Modules |
-|--------|--------|---------|
-| Organizational (semantic) memory | `agent_memory`, `agent_memory_versions` | `organizational.py` |
-| Episodic memory | `episodes`, `support_threads` | `episodic.py`, `episodes.py` |
-| Reviewer memory | `agent_memory` (type `reviewer`), `review_sessions`, `reviewers` | `reviewer.py`, `reviewers.py` |
-| Reflection memory | `reflections`, `memory_links` | `reflections.py` |
-| Workflow (procedural) memory | `agent_workflows` | `procedural.py` |
-| Trace memory | `agent_traces`, `agent_trace_nodes`, `evaluation_results` | collect_trace node |
-| Artifact memory | `documentation`, `embeddings` | `vector_store.py`, `chunking.py` |
-| Consolidation | `reflections`, `memory_links` | `consolidation.py` |
+| Domain                           | Tables                                                           | Modules                          |
+| -------------------------------- | ---------------------------------------------------------------- | -------------------------------- |
+| Organizational (semantic) memory | `agent_memory`, `agent_memory_versions`                          | `organizational.py`              |
+| Episodic memory                  | `episodes`, `support_threads`                                    | `episodic.py`, `episodes.py`     |
+| Reviewer memory                  | `agent_memory` (type `reviewer`), `review_sessions`, `reviewers` | `reviewer.py`, `reviewers.py`    |
+| Reflection memory                | `reflections`, `memory_links`                                    | `reflections.py`                 |
+| Workflow (procedural) memory     | `agent_workflows`                                                | `procedural.py`                  |
+| Trace memory                     | `agent_traces`, `agent_trace_nodes`, `evaluation_results`        | collect_trace node               |
+| Artifact memory                  | `documentation`, `embeddings`                                    | `vector_store.py`, `chunking.py` |
+| Consolidation                    | `reflections`, `memory_links`                                    | `consolidation.py`               |
 
 ### Organizational (Semantic) Memory — "what we know"
 
@@ -93,7 +189,7 @@ configuration options, deployment workflows.
   on `(org_id, key)`; every overwrite archives the old value into
   `agent_memory_versions` (versioned upsert, `organizational.py:24`).
 - **Read:** `search_memory` by key pattern, ordered `confidence DESC, created_at
-  DESC`; each hit bumps `last_accessed` for staleness tracking.
+DESC`; each hit bumps `last_accessed` for staleness tracking.
 - **Example:** a published "How to configure SSO" guide becomes a reusable
   memory entry that resurfaces when SSO comes up again.
 
@@ -256,13 +352,13 @@ API surface: `GET /api/memory/stats`, `GET /api/memory/search`,
 The Managed MCP Server gives the agent audited, read-only SQL access to
 persistent memory — complementing vector retrieval with precise inspection:
 
-| Use case | Helper | Wired into |
-|----------|--------|------------|
-| UC-1 Evidence-backed review | `review_evidence` | review node (`grade_with_rubric` evidence) |
-| UC-2 Runtime schema discovery | `schema_context` | memory node (`semantic_context` suffix) |
-| UC-3 Recurrence analytics | `recurrence_signal` | ingest node (`recurrence_signal`) |
-| UC-5 Operational introspection | `operational_context` | reflect node (prompt context) |
-| UC-8 Verified resolutions | `verified_resolutions` | memory node (`verified_resolutions`) |
+| Use case                       | Helper                 | Wired into                                 |
+| ------------------------------ | ---------------------- | ------------------------------------------ |
+| UC-1 Evidence-backed review    | `review_evidence`      | review node (`grade_with_rubric` evidence) |
+| UC-2 Runtime schema discovery  | `schema_context`       | memory node (`semantic_context` suffix)    |
+| UC-3 Recurrence analytics      | `recurrence_signal`    | ingest node (`recurrence_signal`)          |
+| UC-5 Operational introspection | `operational_context`  | reflect node (prompt context)              |
+| UC-8 Verified resolutions      | `verified_resolutions` | memory node (`verified_resolutions`)       |
 
 Configuration (env vars in `agent/.env`): `COCKROACH_CLOUD_API_KEY`,
 `COCKROACH_CLOUD_CLUSTER_ID`, optional `COCKROACH_MCP_URL`
@@ -280,18 +376,18 @@ Server constraints: 1 statement per call, 16,384-char SQL limit, 20s timeout,
 
 Cluster state at the time of writing (read-only inspection via `src.database`):
 
-| Domain | Count |
-|--------|-------|
-| `agent_memory` — organizational | 19 |
-| `agent_memory` — reviewer | 19 |
-| Reflections | 1 (1 org) |
-| Documentation — approved | 22 |
-| Documentation — draft | 10 |
-| Support threads — resolved | 18 |
-| Support threads — open | 15 |
-| Embeddings (chunks) | 398 |
-| Episodes | 1 |
-| Agent traces | 1 |
+| Domain                          | Count     |
+| ------------------------------- | --------- |
+| `agent_memory` — organizational | 19        |
+| `agent_memory` — reviewer       | 19        |
+| Reflections                     | 1 (1 org) |
+| Documentation — approved        | 22        |
+| Documentation — draft           | 10        |
+| Support threads — resolved      | 18        |
+| Support threads — open          | 15        |
+| Embeddings (chunks)             | 398       |
+| Episodes                        | 1         |
+| Agent traces                    | 1         |
 
 Current reflection lesson (frequency 1, confidence 0.9):
 
@@ -346,18 +442,18 @@ must not automatically become authoritative knowledge without validation (see
 
 ## Reference
 
-| Domain | Module(s) | Key tables |
-|--------|-----------|------------|
-| Organizational memory | `organizational.py` | `agent_memory`, `agent_memory_versions`, `audit_logs` |
-| Multi-tenant orgs | `organizations.py` | `organizations`, `user_organizations` |
-| Episodic memory | `episodic.py`, `episodes.py` | `episodes`, `support_threads` |
-| Reviewer memory | `reviewer.py`, `reviewers.py` | `agent_memory`, `review_sessions`, `reviewers` |
-| Reflections | `reflections.py` | `reflections`, `memory_links` |
-| Procedural memory | `procedural.py` | `agent_workflows` |
-| Consolidation | `consolidation.py` | `episodes` (read), `reflections`, `memory_links` |
-| Vector store + chunking | `vector_store.py`, `chunking.py` | `embeddings`, `documentation` |
-| Trace data | collect_trace node | `agent_traces`, `agent_trace_nodes`, `evaluation_results` |
-| Users | `users.py` | `clerk_users`, `user_organizations` |
+| Domain                  | Module(s)                        | Key tables                                                |
+| ----------------------- | -------------------------------- | --------------------------------------------------------- |
+| Organizational memory   | `organizational.py`              | `agent_memory`, `agent_memory_versions`, `audit_logs`     |
+| Multi-tenant orgs       | `organizations.py`               | `organizations`, `user_organizations`                     |
+| Episodic memory         | `episodic.py`, `episodes.py`     | `episodes`, `support_threads`                             |
+| Reviewer memory         | `reviewer.py`, `reviewers.py`    | `agent_memory`, `review_sessions`, `reviewers`            |
+| Reflections             | `reflections.py`                 | `reflections`, `memory_links`                             |
+| Procedural memory       | `procedural.py`                  | `agent_workflows`                                         |
+| Consolidation           | `consolidation.py`               | `episodes` (read), `reflections`, `memory_links`          |
+| Vector store + chunking | `vector_store.py`, `chunking.py` | `embeddings`, `documentation`                             |
+| Trace data              | collect_trace node               | `agent_traces`, `agent_trace_nodes`, `evaluation_results` |
+| Users                   | `users.py`                       | `clerk_users`, `user_organizations`                       |
 
 All modules live in `agent/src/memory/`. Schema and migrations:
 `agent/infrastructure/cockroachdb/` (`schema.sql`, `migrations/001–017`).
