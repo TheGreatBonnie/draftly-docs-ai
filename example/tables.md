@@ -27,12 +27,12 @@ The key idea is that **`memory_items` is the center of the memory system**, whil
 
 ---
 
-# 1. `projects`
+# 1. `organizations`
 
 You need a project boundary around memory.
 
 ```text
-projects
+organizations
 ────────────────────────────
 id
 name

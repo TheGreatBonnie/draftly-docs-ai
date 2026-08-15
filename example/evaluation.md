@@ -10,7 +10,7 @@ Below is the implementation I'd use with the Draftly architecture we've been des
 
 ---
 
-# 1. Understand the final integration
+# Step 1. Understand the final integration
 
 The resulting flow should be:
 
@@ -60,7 +60,7 @@ This is consistent with DeepEval's current model: instrument the agent, produce 
 
 ---
 
-# 2. Install DeepEval
+# Step 2. Install DeepEval
 
 Since Draftly uses `uv`, install it with:
 
@@ -99,7 +99,7 @@ uv add --dev "deepeval[inspect]"
 
 ---
 
-# 3. Configure your environment
+# Step 3. Configure your environment
 
 Create/update:
 
@@ -131,7 +131,7 @@ DeepEval's CLI supports authentication and stores the project configuration for 
 
 ---
 
-# 4. Add DeepEval to your Draftly evaluation structure
+# Step 4. Add DeepEval to your Draftly evaluation structure
 
 Your structure should look roughly like:
 
@@ -197,7 +197,7 @@ The second **interprets failures and helps Draftly improve**.
 
 ---
 
-# 5. Create your DeepEval configuration
+# Step 5. Create your DeepEval configuration
 
 I'd put your shared configuration in:
 
@@ -242,7 +242,7 @@ This keeps evaluation thresholds out of your agents.
 
 ---
 
-# 6. Create Draftly's evaluation metrics
+# Step 6. Create Draftly's evaluation metrics
 
 For example:
 
@@ -298,7 +298,7 @@ DeepEval supports LLM-as-a-judge metrics such as `GEval`, as well as specialized
 
 ---
 
-# 7. Create evaluation datasets
+# Step 7. Create evaluation datasets
 
 DeepEval's current evaluation model uses `Golden` objects inside an `EvaluationDataset`. ([DeepEval][2])
 
@@ -334,7 +334,7 @@ You can later move these into JSON or generate them from real traces.
 
 ---
 
-# 8. Connect DeepEval to a LangChain agent
+# Step 8. Connect DeepEval to a LangChain agent
 
 This is the critical integration.
 
@@ -392,7 +392,7 @@ to instrument LangChain agent executions. ([DeepEval][1])
 
 ---
 
-# 9. Apply this to Draftly's agents
+# Step 9. Apply this to Draftly's agents
 
 This is where your architecture becomes interesting.
 
@@ -440,7 +440,7 @@ Then your evaluation runner controls which metrics are used.
 
 ---
 
-# 10. Evaluate the Documentation Engineer
+# Step 10. Evaluate the Documentation Engineer
 
 Conceptually:
 
@@ -496,7 +496,7 @@ This is exactly where DeepEval's tracing model becomes valuable: it can trace ag
 
 ---
 
-# 11. Evaluate the whole workflow
+# Step 11. Evaluate the whole workflow
 
 For Draftly, don't only evaluate individual agents.
 
@@ -539,7 +539,7 @@ The actual callback propagation will depend on how your Deep Agent/workflow wrap
 
 ---
 
-# 12. Add component-level evaluation
+# Step 12. Add component-level evaluation
 
 This is one of the most valuable features for Draftly.
 
@@ -571,7 +571,7 @@ This is exactly why you should instrument the entire Draftly execution instead o
 
 ---
 
-# 13. Evaluate the Support Engineer
+# Step 13. Evaluate the Support Engineer
 
 Your support flow might be:
 
@@ -623,7 +623,7 @@ Then use it in the support evaluation runner.
 
 ---
 
-# 14. Add citation/evidence evaluation
+# Step 14. Add citation/evidence evaluation
 
 This is especially important for Draftly.
 
@@ -667,7 +667,7 @@ This should become one of Draftly's most important quality metrics.
 
 ---
 
-# 15. Evaluate your subagents separately
+# Step 15. Evaluate your subagents separately
 
 You have:
 
@@ -701,7 +701,7 @@ Don't make every subagent use the same metrics.
 
 ---
 
-# 16. Use `assert_test()` for CI
+# Step 16. Use `assert_test()` for CI
 
 DeepEval's current recommended testing workflow integrates with pytest through `assert_test()` and `deepeval test run`. ([DeepEval][2])
 
@@ -774,7 +774,7 @@ DeepEval explicitly recommends `deepeval test run` for its evaluation test workf
 
 ---
 
-# 17. Run the evaluation locally
+# Step 17. Run the evaluation locally
 
 You can now run:
 
@@ -800,7 +800,7 @@ That is extremely useful during Draftly development.
 
 ---
 
-# 18. Add your Draftly evaluation runner
+# Step 18. Add your Draftly evaluation runner
 
 Your existing structure contains:
 
@@ -862,7 +862,7 @@ This is useful for Draftly's autonomous build loop.
 
 ---
 
-# 19. Connect DeepEval to the DeepEval subagent
+# Step 19. Connect DeepEval to the DeepEval subagent
 
 Now we reach the architecture we've discussed previously.
 
@@ -916,7 +916,7 @@ That becomes the input to your build loop.
 
 ---
 
-# 20. Feed the failure into Memory Curator
+# Step 20. Feed the failure into Memory Curator
 
 This is where your architecture becomes more powerful.
 
@@ -976,7 +976,7 @@ This turns evaluation into **persistent organizational learning**.
 
 ---
 
-# 21. Add the regression loop
+# Step 21. Add the regression loop
 
 Now imagine you change:
 
@@ -1028,7 +1028,7 @@ Even though the overall result improved, Draftly should flag the citation regres
 
 ---
 
-# 22. Make DeepEval part of your coding-agent loop
+# Step 22. Make DeepEval part of your coding-agent loop
 
 This is the part I would emphasize most for your project.
 
@@ -1064,7 +1064,7 @@ DeepEval's current agent evaluation documentation explicitly supports this style
 
 ---
 
-# 23. Production architecture
+# Step 23. Production architecture
 
 I'd eventually have Draftly operate with two evaluation modes.
 
@@ -1108,7 +1108,7 @@ DeepEval's integration documentation also supports sending evaluation results to
 
 ---
 
-# 24. CI integration
+# Step 24. CI integration
 
 For GitHub Actions, your conceptual workflow becomes:
 
@@ -1146,7 +1146,7 @@ The important thing is that a failed metric causes the evaluation suite to fail,
 
 ---
 
-# 25. Recommended Draftly commands
+# Step 25. Recommended Draftly commands
 
 I'd standardize your project around these:
 
@@ -1183,7 +1183,7 @@ DeepEval's CLI supports `deepeval --help`, `deepeval test run`, `deepeval inspec
 
 ---
 
-# 26. The final Draftly architecture
+# Step 26. The final Draftly architecture
 
 The integration should ultimately look like this:
 
@@ -1309,1002 +1309,3 @@ That's the pattern I'd build the rest of Draftly's `evaluation/`, `agents/shared
 [5]: https://deepeval.com/docs/command-line-interface?utm_source=chatgpt.com "CLI Settings | DeepEval - The LLM Evaluation Framework"
 
 DeepEval should be treated as **Draftly's evaluation and feedback engine**, not simply as a test library.
-
-For the architecture we've been building, the important distinction is:
-
-> **Draftly agents create documentation/support outputs. DeepEval determines whether those outputs are actually good enough, explains failures, and feeds those failures back into the improvement loop.**
-
-![Image](https://images.openai.com/static-rsc-4/_Wwoc258KTRysjvpt9Wmx-2wtURL0QHLu6w_kolLHhQdS2ficODycuKiE50gcRCMLlJiL_mOkbzsKEyU7OsRrH4VGxfy3lljzBngSzVAgpKz7Dvs8TzUtAp9wFwpFWaKQHGGf4maLnnvvLXULFAha_76lTpZa54r9QpTT7QtfnZaZmdwrsSgxjc3v6V9k_22?purpose=fullsize)
-
-![Image](https://images.openai.com/static-rsc-4/kgOSd0VcwnZ-wOeBDi3GND2MELSpxUPZqD0-bcNHC8NW-H0eNSnYiZtay7-HnYCpJ7-UazygbnpqPM4T_ebx2aGZ7c4YcwW799exV5L5XLPc5xQXw2WUHkUtSdNsHAi_VuA9A0AJkfBoEUb6cm85bC8ph86hBRIzDBwR648fYTQcBLsm8mqecIgqp39p-STQ?purpose=fullsize)
-
-![Image](https://images.openai.com/static-rsc-4/LyrWHB8uXBUorON15fwJSCSPVV0p8lAKwEL1MG8_0jKVRh2bQkp0oZO3VdD5tltPH-TnzM38OptRZyOD9AbJe-jj9KVcKUMm9pjgAIhfJ2gtzuHfiCbrOymAX9OI5h37vuN4493z5859tJ3zBLheZ2F7ozlOE8xEzGZ5uj52lG0ghoW8vkZiHjjhLAfJoxTJ?purpose=fullsize)
-
-![Image](https://images.openai.com/static-rsc-4/0Q-_av52QYnMtY2-4UAMLHmF55H3OvcsydcMgfpiSoBq9tPWCZ7nLM7GIYhAigWEZO7weeG0cP-9TNPUlRab3RT06hh6OhsiSYerpvZVFzHt58QJD5gXc9d-4Y3eGfH4V0MxCpZFq7VYSi-_8qcyEFvWQhe6wYprkVF3xtpyqnslQBPHDfgzgdmZ2a_35BL_?purpose=fullsize)
-
-![Image](https://images.openai.com/static-rsc-4/hxIDbcRqiLawkFmktaLIADiMEhau5N1c94XVaubEUr7Ymq8rNkkGp2-b_LV5bc_84mxtIiLLMJqk9ZCggUGJC1aydi6gqfDYDqkjogNqRrJJanOZrQT0hjcOSQJkaUuWVHOGNf4Id1Wf_XxSZhKDk-YV8IVVoiga5L1_klLL4HHnZ8RrzYf5LhVAyUbKp7CD?purpose=fullsize)
-
-## 1. Where DeepEval sits in Draftly
-
-The high-level architecture becomes:
-
-```text
-                    ┌───────────────────────┐
-                    │       Draftly         │
-                    │     Orchestrator      │
-                    └───────────┬───────────┘
-                                │
-                 ┌──────────────┼──────────────┐
-                 │              │              │
-                 ▼              ▼              ▼
-          Documentation       Support       Research
-             Agents           Agents         Agents
-                 │              │              │
-                 └──────────────┼──────────────┘
-                                │
-                                ▼
-                       Draftly Output
-                                │
-                                ▼
-                    ┌───────────────────────┐
-                    │      DeepEval         │
-                    │     Evaluation        │
-                    └───────────┬───────────┘
-                                │
-             ┌──────────────────┼─────────────────┐
-             ▼                  ▼                 ▼
-       Documentation       Support           Regression
-          Metrics           Metrics             Tests
-             │                  │                 │
-             └──────────────────┼─────────────────┘
-                                ▼
-                       Evaluation Result
-                                │
-                    ┌───────────┴───────────┐
-                    │                       │
-                  PASS                    FAIL
-                    │                       │
-                    ▼                       ▼
-               Continue             Failure Analysis
-                                            │
-                                            ▼
-                                    Memory / Context
-                                            │
-                                            ▼
-                                    Agent Improvement
-                                            │
-                                            ▼
-                                      Re-evaluate
-```
-
-This means DeepEval is **inside the Draftly control loop**.
-
----
-
-# 2. The complete Draftly evaluation loop
-
-A documentation request might start with:
-
-```text
-GitHub PR merged
-       │
-       ▼
-GitHub event
-       │
-       ▼
-Draftly workflow
-       │
-       ▼
-GitHub Intelligence
-       │
-       ▼
-Research
-       │
-       ▼
-Documentation Engineer
-       │
-       ▼
-Documentation Reviewer
-       │
-       ▼
-Generated documentation
-```
-
-At this point, Draftly **doesn't automatically publish it**.
-
-Instead:
-
-```text
-Generated documentation
-          │
-          ▼
-    DeepEval evaluation
-          │
-          ├── Correctness
-          ├── Completeness
-          ├── Relevance
-          ├── Faithfulness
-          ├── Citation quality
-          └── Regression
-                  │
-                  ▼
-             Evaluation
-               result
-```
-
-Then Draftly decides what happens next.
-
----
-
-# 3. DeepEval should evaluate multiple things
-
-For Draftly, I would divide evaluation into four major categories.
-
-## Documentation evaluation
-
-```text
-Documentation
-     │
-     ├── factual correctness
-     ├── completeness
-     ├── relevance
-     ├── consistency
-     ├── citation quality
-     ├── source grounding
-     └── documentation style
-```
-
-Example:
-
-A GitHub PR introduces:
-
-```text
-POST /v1/projects/{id}/deploy
-```
-
-Draftly generates documentation.
-
-DeepEval can determine whether the documentation:
-
-- describes the endpoint correctly
-- contains the required parameters
-- describes authentication
-- describes errors
-- matches repository implementation
-- avoids inventing behavior
-
----
-
-# 4. Support answer evaluation
-
-Support workflows have a different objective.
-
-For example:
-
-```text
-User:
-"Why is my deployment returning 403?"
-```
-
-Draftly gathers:
-
-```text
-Slack
-GitHub
-Documentation
-Repository
-Previous support conversations
-Memory
-```
-
-Then Support Engineer generates:
-
-```text
-A deployment returns 403 when the API token does
-not have deployment:create permission.
-```
-
-DeepEval evaluates:
-
-```text
-Support answer
-      │
-      ├── correctness
-      ├── relevance
-      ├── groundedness
-      ├── completeness
-      ├── evidence quality
-      └── unsupported claims
-```
-
----
-
-# 5. Regression evaluation
-
-This is particularly important for Draftly.
-
-Suppose version 1 produces:
-
-```text
-Documentation accuracy: 0.94
-Support accuracy:       0.92
-Citation quality:       0.91
-```
-
-Then you modify the Documentation Engineer.
-
-The new version produces:
-
-```text
-Documentation accuracy: 0.97
-Support accuracy:       0.91
-Citation quality:       0.73
-```
-
-You improved documentation accuracy but accidentally damaged citations.
-
-Regression evaluation catches this.
-
-```text
-             New agent version
-                    │
-                    ▼
-             Run test suite
-                    │
-          ┌─────────┴─────────┐
-          ▼                   ▼
-       New score          Previous score
-          │                   │
-          └─────────┬─────────┘
-                    ▼
-             Compare results
-                    │
-                    ▼
-             Regression?
-```
-
----
-
-# 6. Where the DeepEval subagent fits
-
-You already have:
-
-```text
-agents/shared/deepeval/
-├── __init__.py
-├── agent.py
-├── prompts.py
-└── schemas.py
-```
-
-This should **not replace** your `evaluation/` package.
-
-Instead, the two have different responsibilities.
-
-### `evaluation/`
-
-This is your deterministic evaluation infrastructure.
-
-```text
-evaluation/
-├── datasets/
-├── metrics/
-├── deepeval/
-│   ├── config.py
-│   ├── evaluators.py
-│   ├── runners.py
-│   └── reports.py
-└── fixtures/
-```
-
-### `agents/shared/deepeval/`
-
-This is an **AI specialist** capable of interpreting evaluation results.
-
-```text
-DeepEval Subagent
-        │
-        ├── reads evaluation results
-        ├── examines failed cases
-        ├── analyzes traces
-        ├── identifies likely causes
-        ├── recommends changes
-        └── communicates findings
-```
-
-That separation is very important.
-
----
-
-# 7. The DeepEval subagent should not simply run tests
-
-I'd make the DeepEval subagent responsible for:
-
-```text
-Evaluation result
-       │
-       ▼
-Failure analysis
-       │
-       ├── What failed?
-       ├── Why did it fail?
-       ├── Which agent produced the failure?
-       ├── Which tool produced bad evidence?
-       ├── Was retrieval insufficient?
-       ├── Was the prompt insufficient?
-       ├── Was context missing?
-       └── Is this a regression?
-```
-
-For example:
-
-```text
-Metric:
-DocumentationCompleteness
-
-Score:
-0.61
-
-Expected:
-Authentication + parameters + errors
-
-Generated:
-Authentication + parameters
-
-Missing:
-Error handling
-
-Likely cause:
-Documentation Engineer did not receive
-the repository's error definitions.
-
-Recommended action:
-Add error-handling evidence to the
-documentation research workflow.
-```
-
-That's much more valuable than:
-
-```text
-FAILED: score < threshold
-```
-
----
-
-# 8. DeepEval + memory
-
-This is where your architecture becomes particularly interesting.
-
-You already have:
-
-```text
-memory/
-├── manager.py
-├── retrieval.py
-├── consolidation.py
-├── ranking.py
-└── embeddings.py
-```
-
-and:
-
-```text
-tools/memory/
-├── search_memory.py
-├── write_memory.py
-├── update_memory.py
-└── delete_memory.py
-```
-
-DeepEval failures can become **agentic memory**.
-
-For example:
-
-```text
-Evaluation failure
-       │
-       ▼
-Failure analysis
-       │
-       ▼
-Extract lesson
-       │
-       ▼
-Memory Curator
-       │
-       ▼
-Persistent memory
-```
-
-A memory entry could conceptually contain:
-
-```text
-Problem:
-Documentation frequently omits API error responses.
-
-Observed in:
-7 documentation evaluations
-
-Root cause:
-Research workflow retrieves endpoint definitions
-but doesn't retrieve exception/error definitions.
-
-Recommended behavior:
-When documenting an API endpoint, retrieve:
-- request schema
-- response schema
-- authentication
-- errors
-- examples
-
-Confidence:
-0.94
-```
-
-Later:
-
-```text
-New documentation task
-       │
-       ▼
-Memory retrieval
-       │
-       ▼
-"Previous evaluations showed..."
-       │
-       ▼
-Documentation Engineer
-```
-
-Now evaluation results actually improve future executions.
-
----
-
-# 9. DeepEval + your skills
-
-Your `skills/` structure also becomes useful.
-
-For example:
-
-```text
-skills/shared/deepeval/
-├── SKILL.md
-└── references/
-    ├── evaluation-strategy.md
-    ├── failure-analysis.md
-    └── regression-evaluation.md
-```
-
-The DeepEval subagent can use these as its operational knowledge.
-
-For example:
-
-```text
-DeepEval Skill
-      │
-      ├── Evaluation strategy
-      ├── Failure analysis
-      └── Regression evaluation
-```
-
-The skill tells the agent **how to reason about evaluations**.
-
-DeepEval itself provides the actual evaluation machinery.
-
----
-
-# 10. DeepEval + tools
-
-You also have:
-
-```text
-tools/evaluation/
-├── run_evaluation.py
-├── evaluate_documentation.py
-├── analyze_failure.py
-└── check_regression.py
-```
-
-These should compose your evaluation infrastructure.
-
-Conceptually:
-
-```text
-DeepEval Subagent
-       │
-       ▼
-tools/evaluation/
-       │
-       ├── run_evaluation
-       ├── evaluate_documentation
-       ├── analyze_failure
-       └── check_regression
-       │
-       ▼
-evaluation/
-       │
-       ├── datasets
-       ├── metrics
-       └── deepeval/
-       │
-       ▼
-DeepEval
-```
-
-This follows the architecture we've established elsewhere:
-
-```text
-Agent
-  ↓
-Tool
-  ↓
-Domain/application logic
-  ↓
-Infrastructure/integration
-```
-
----
-
-# 11. Your evaluation tool shouldn't directly contain everything
-
-For example, conceptually:
-
-```text
-tools/evaluation/run_evaluation.py
-```
-
-should be thin.
-
-It might call:
-
-```text
-evaluation/deepeval/runners.py
-```
-
-which calls:
-
-```text
-evaluation/deepeval/evaluators.py
-```
-
-which uses:
-
-```text
-evaluation/metrics/
-```
-
-which ultimately invokes DeepEval.
-
-So:
-
-```text
-Tool
- │
- ▼
-Runner
- │
- ▼
-Evaluator
- │
- ▼
-Metric
- │
- ▼
-DeepEval
-```
-
-This prevents your LangChain tools from becoming huge blobs of application logic.
-
----
-
-# 12. DeepEval + events
-
-Your `events/` layer can also participate.
-
-For example:
-
-```text
-DocumentationGenerated
-        │
-        ▼
-EvaluationRequested
-        │
-        ▼
-Evaluation workflow
-        │
-        ▼
-EvaluationCompleted
-```
-
-If evaluation fails:
-
-```text
-EvaluationCompleted
-        │
-        ▼
-EvaluationFailed
-        │
-        ▼
-DeepEval subagent
-        │
-        ▼
-Failure analysis
-        │
-        ▼
-Memory Curator
-```
-
-This creates a clean event-driven architecture.
-
----
-
-# 13. DeepEval + workflows
-
-This is where everything comes together.
-
-A documentation workflow could conceptually be:
-
-```text
-documentation workflow
-        │
-        ▼
-inspect change
-        │
-        ▼
-research
-        │
-        ▼
-generate documentation
-        │
-        ▼
-review
-        │
-        ▼
-evaluate
-        │
-        ▼
-      DeepEval
-        │
-    ┌───┴────┐
-    ▼        ▼
-  PASS      FAIL
-    │        │
-    ▼        ▼
-publish   analyze
-             │
-             ▼
-          improve
-             │
-             ▼
-         re-evaluate
-```
-
-This gives you the **evaluation loop** rather than a one-shot pipeline.
-
----
-
-# 14. The really important distinction: runtime evaluation vs build evaluation
-
-You should actually have **two different evaluation modes**.
-
-### Runtime evaluation
-
-This evaluates Draftly's production behavior.
-
-```text
-Production event
-       │
-       ▼
-Draftly workflow
-       │
-       ▼
-Generated output
-       │
-       ▼
-DeepEval
-       │
-       ▼
-Quality signal
-```
-
-For example:
-
-> "Did Draftly produce a correct answer to this real support question?"
-
-### Build evaluation
-
-This evaluates changes to Draftly itself.
-
-```text
-Developer changes agent
-          │
-          ▼
-       git diff
-          │
-          ▼
-   evaluation suite
-          │
-          ▼
-       DeepEval
-          │
-          ▼
-    regression check
-```
-
-For example:
-
-> "Did changing the Documentation Engineer prompt reduce documentation quality?"
-
-These are related but should not be conflated.
-
----
-
-# 15. DeepEval becomes the build-loop ground truth
-
-This is the most important architectural decision from our previous discussions.
-
-Instead of:
-
-```text
-Developer
-   │
-   ▼
-Change code
-   │
-   ▼
-Run tests
-   │
-   ▼
-Ship
-```
-
-Draftly's agent-development loop becomes:
-
-```text
-Developer / Coding Agent
-          │
-          ▼
-      Make change
-          │
-          ▼
-      Run DeepEval
-          │
-          ▼
-      Inspect scores
-          │
-          ▼
-      Inspect failures
-          │
-          ▼
-      Inspect traces
-          │
-          ▼
-     Diagnose cause
-          │
-          ▼
-      Change agent
-          │
-          ▼
-      Run DeepEval
-          │
-          └──────────────┐
-                         │
-                    Repeat until
-                     acceptable
-                         │
-                         ▼
-                       Ship
-```
-
-This is much closer to an **Agent Development Lifecycle** than conventional unit testing.
-
----
-
-# 16. What the DeepEval agent should be allowed to change
-
-I'd be careful here.
-
-The DeepEval subagent should **recommend or implement changes only through controlled mechanisms**.
-
-Potential change targets:
-
-```text
-prompts/
-skills/
-context/
-agent configuration
-workflow configuration
-retrieval configuration
-tool selection
-evaluation datasets
-```
-
-For example:
-
-```text
-Failure:
-Citation quality = 0.54
-
-Diagnosis:
-Research agent is not retrieving primary
-repository sources.
-
-Suggested change:
-Research skill should prioritize source files
-and official repository documentation.
-```
-
-The agent can then modify the appropriate artifact, run evaluations again, and compare results.
-
----
-
-# 17. Do not let DeepEval become the only test layer
-
-DeepEval should complement, not replace:
-
-```text
-                 Draftly Quality System
-                         │
-       ┌─────────────────┼──────────────────┐
-       ▼                 ▼                  ▼
-   Unit tests      Integration tests    DeepEval
-       │                 │                  │
-   Code logic       System behavior    AI behavior
-```
-
-You should retain:
-
-### Unit tests
-
-```text
-domain/
-tools/
-memory/
-evaluation/
-```
-
-### Integration tests
-
-```text
-GitHub
-Slack
-Discord
-CockroachDB
-DeepEval
-```
-
-### Agent evaluations
-
-```text
-documentation
-support
-regression
-```
-
-### Production observability
-
-```text
-LangSmith
-logs
-traces
-metrics
-audit events
-```
-
-Each catches a different class of failure.
-
----
-
-# 18. Recommended final architecture
-
-Putting all the pieces you've designed together:
-
-```text
-                         ┌───────────────┐
-                         │   GitHub      │
-                         │ Slack/Discord │
-                         └───────┬───────┘
-                                 │
-                                 ▼
-                           integrations/
-                                 │
-                                 ▼
-                              events/
-                                 │
-                                 ▼
-                              app/api
-                                 │
-                                 ▼
-                           workflows/
-                                 │
-                ┌────────────────┼────────────────┐
-                ▼                ▼                ▼
-          Documentation       Support          Research
-             Agents           Agents            Agent
-                │                │                │
-                └────────────────┼────────────────┘
-                                 │
-                                 ▼
-                              tools/
-                                 │
-                ┌────────────────┼────────────────┐
-                ▼                ▼                ▼
-             Domain          Memory            Delivery
-                │                │                │
-                ▼                ▼                ▼
-          persistence/      persistence/     GitHub API
-                │
-                ▼
-          CockroachDB
-                │
-                ▼
-        ┌──────────────────┐
-        │     DeepEval     │
-        └────────┬─────────┘
-                 │
-        ┌────────┼─────────┐
-        ▼        ▼         ▼
-   Documentation Support Regression
-     metrics     metrics    metrics
-        │        │         │
-        └────────┼─────────┘
-                 ▼
-          Failure Analysis
-                 │
-                 ▼
-          DeepEval Agent
-                 │
-          ┌──────┴───────┐
-          ▼              ▼
-       Memory          Context
-       Curator         / Skills
-          │              │
-          └──────┬───────┘
-                 ▼
-            Agent improvement
-                 │
-                 └──────────────► DeepEval
-```
-
-## The key idea
-
-The cleanest way to think about the entire system is:
-
-**Integrations provide reality → tools expose capabilities → agents reason → workflows orchestrate → domain models business state → persistence stores it → DeepEval judges outcomes → memory preserves lessons → future agents improve.**
-
-For Draftly specifically, DeepEval therefore sits at the **quality-control and learning boundary**:
-
-```text
-                    ┌───────────────┐
-                    │ Draftly Agent │
-                    └───────┬───────┘
-                            │
-                       produces
-                            │
-                            ▼
-                    ┌───────────────┐
-                    │     Output    │
-                    └───────┬───────┘
-                            │
-                         evaluate
-                            │
-                            ▼
-                    ┌───────────────┐
-                    │    DeepEval   │
-                    └───────┬───────┘
-                            │
-                    ┌───────┴───────┐
-                    ▼               ▼
-                  PASS            FAIL
-                    │               │
-                    ▼               ▼
-                Publish        Diagnose
-                                    │
-                                    ▼
-                               Learn/Improve
-                                    │
-                                    ▼
-                               Re-evaluate
-```
-
-That is the architecture I'd use for Draftly: **DeepEval isn't the final gate after the work is done; it is the feedback signal that continuously tells the documentation/support system what needs to improve.**
