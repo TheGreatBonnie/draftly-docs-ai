@@ -1,0 +1,1479 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #fbfdff;
+  --foreground: #091239;
+
+  --muted: #4d5879;
+  --muted-background: #f6f8ff;
+
+  --border: #dfe5f3;
+
+  --primary: #4338f2;
+  --primary-foreground: #ffffff;
+
+  --surface: #ffffff;
+  --surface-secondary: #f7f9ff;
+
+  --radius: 8px;
+  color-scheme: light;
+
+  /* -------------------------------------------------------
+     Backgrounds
+     ------------------------------------------------------- */
+
+  --background: #f8fafc;
+  --background-subtle: #f1f5f9;
+  --background-muted: #e2e8f0;
+
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-subtle: #f1f5f9;
+  --surface-hover: #f8fafc;
+  --surface-active: #eff6ff;
+
+  /* -------------------------------------------------------
+     Sidebar / Navigation
+     ------------------------------------------------------- */
+
+  --sidebar-background: #ffffff;
+  --sidebar-border: #e2e8f0;
+  --sidebar-hover: #f8fafc;
+  --sidebar-active: #eff6ff;
+  --sidebar-active-text: #2563eb;
+
+  /* -------------------------------------------------------
+     Typography
+     ------------------------------------------------------- */
+
+  --foreground: #0f172a;
+  --foreground-secondary: #334155;
+  --foreground-muted: #64748b;
+  --foreground-subtle: #94a3b8;
+  --foreground-disabled: #cbd5e1;
+
+  /* -------------------------------------------------------
+     Borders
+     ------------------------------------------------------- */
+
+  --border: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --border-strong: #cbd5e1;
+  --border-hover: #94a3b8;
+  --border-focus: #3b82f6;
+
+  /* -------------------------------------------------------
+     Brand
+     ------------------------------------------------------- */
+
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-active: #1e40af;
+  --brand-subtle: #eff6ff;
+  --brand-muted: #dbeafe;
+  --brand-foreground: #ffffff;
+
+  /* -------------------------------------------------------
+     Cyan / Information
+     ------------------------------------------------------- */
+
+  --info: #0891b2;
+  --info-hover: #0e7490;
+  --info-subtle: #ecfeff;
+  --info-muted: #cffafe;
+
+  /* -------------------------------------------------------
+     Success
+     ------------------------------------------------------- */
+
+  --success: #059669;
+  --success-hover: #047857;
+  --success-subtle: #ecfdf5;
+  --success-muted: #d1fae5;
+  --success-foreground: #ffffff;
+
+  /* -------------------------------------------------------
+     Warning
+     ------------------------------------------------------- */
+
+  --warning: #d97706;
+  --warning-hover: #b45309;
+  --warning-subtle: #fffbeb;
+  --warning-muted: #fef3c7;
+  --warning-foreground: #ffffff;
+
+  /* -------------------------------------------------------
+     Error
+     ------------------------------------------------------- */
+
+  --error: #dc2626;
+  --error-hover: #b91c1c;
+  --error-subtle: #fef2f2;
+  --error-muted: #fee2e2;
+  --error-foreground: #ffffff;
+
+  /* -------------------------------------------------------
+     Review / Human-in-the-loop
+     ------------------------------------------------------- */
+
+  --review: #9333ea;
+  --review-hover: #7e22ce;
+  --review-subtle: #faf5ff;
+  --review-muted: #f3e8ff;
+  --review-foreground: #ffffff;
+
+  /* -------------------------------------------------------
+     Neutral / Technical
+     ------------------------------------------------------- */
+
+  --neutral: #64748b;
+  --neutral-subtle: #f8fafc;
+  --neutral-muted: #e2e8f0;
+
+  /* -------------------------------------------------------
+     Data Visualization
+     ------------------------------------------------------- */
+
+  --chart-blue: #3b82f6;
+  --chart-cyan: #06b6d4;
+  --chart-green: #10b981;
+  --chart-amber: #f59e0b;
+  --chart-red: #ef4444;
+  --chart-purple: #a855f7;
+  --chart-slate: #94a3b8;
+
+  /* -------------------------------------------------------
+     Shadows
+     ------------------------------------------------------- */
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  --shadow-sm:
+    0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  --shadow-md:
+    0 4px 12px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
+
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
+
+  /* -------------------------------------------------------
+     Radius
+     ------------------------------------------------------- */
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* -------------------------------------------------------
+     Layout
+     ------------------------------------------------------- */
+
+  --sidebar-width: 224px;
+  --topbar-height: 64px;
+  --content-max-width: 1800px;
+
+  /* -------------------------------------------------------
+     Motion
+     ------------------------------------------------------- */
+
+  --transition-fast: 120ms ease;
+  --transition-normal: 180ms ease;
+  --transition-slow: 260ms ease;
+}
+
+.dark {
+  --background: #0b0f14;
+  --foreground: #f8fafc;
+
+  --muted: #94a3b8;
+  --muted-background: #111827;
+
+  --border: #1e293b;
+
+  --primary: #60a5fa;
+  --primary-foreground: #0b0f14;
+
+  --surface: #0f172a;
+  --surface-secondary: #111827;
+
+  color-scheme: dark;
+
+  /* -------------------------------------------------------
+     Background hierarchy
+     ------------------------------------------------------- */
+
+  --background: #0b1120;
+  --background-subtle: #0f172a;
+  --background-muted: #111827;
+
+  --surface: #0f172a;
+  --surface-raised: #111827;
+  --surface-muted: #0b1120;
+  --surface-subtle: #111827;
+  --surface-hover: #172033;
+  --surface-active: rgba(37, 99, 235, 0.12);
+
+  /* -------------------------------------------------------
+     Sidebar
+     ------------------------------------------------------- */
+
+  --sidebar-background: #0f172a;
+  --sidebar-border: #1e293b;
+  --sidebar-hover: #172033;
+  --sidebar-active: rgba(37, 99, 235, 0.12);
+  --sidebar-active-text: #60a5fa;
+
+  /* -------------------------------------------------------
+     Typography
+     ------------------------------------------------------- */
+
+  --foreground: #f1f5f9;
+  --foreground-secondary: #cbd5e1;
+  --foreground-muted: #94a3b8;
+  --foreground-subtle: #64748b;
+  --foreground-disabled: #475569;
+
+  /* -------------------------------------------------------
+     Borders
+     ------------------------------------------------------- */
+
+  --border: #1e293b;
+  --border-subtle: #172033;
+  --border-strong: #334155;
+  --border-hover: #475569;
+  --border-focus: #3b82f6;
+
+  /* -------------------------------------------------------
+     Brand
+     ------------------------------------------------------- */
+
+  --brand: #3b82f6;
+  --brand-hover: #60a5fa;
+  --brand-active: #2563eb;
+  --brand-subtle: rgba(37, 99, 235, 0.12);
+  --brand-muted: rgba(59, 130, 246, 0.18);
+  --brand-foreground: #ffffff;
+
+  /* -------------------------------------------------------
+     Cyan / Information
+     ------------------------------------------------------- */
+
+  --info: #22d3ee;
+  --info-hover: #67e8f9;
+  --info-subtle: rgba(6, 182, 212, 0.1);
+  --info-muted: rgba(6, 182, 212, 0.18);
+
+  /* -------------------------------------------------------
+     Success
+     ------------------------------------------------------- */
+
+  --success: #34d399;
+  --success-hover: #6ee7b7;
+  --success-subtle: rgba(16, 185, 129, 0.1);
+  --success-muted: rgba(16, 185, 129, 0.18);
+  --success-foreground: #022c22;
+
+  /* -------------------------------------------------------
+     Warning
+     ------------------------------------------------------- */
+
+  --warning: #fbbf24;
+  --warning-hover: #fcd34d;
+  --warning-subtle: rgba(245, 158, 11, 0.1);
+  --warning-muted: rgba(245, 158, 11, 0.18);
+  --warning-foreground: #451a03;
+
+  /* -------------------------------------------------------
+     Error
+     ------------------------------------------------------- */
+
+  --error: #f87171;
+  --error-hover: #fca5a5;
+  --error-subtle: rgba(239, 68, 68, 0.1);
+  --error-muted: rgba(239, 68, 68, 0.18);
+  --error-foreground: #450a0a;
+
+  /* -------------------------------------------------------
+     Human review
+     ------------------------------------------------------- */
+
+  --review: #c084fc;
+  --review-hover: #d8b4fe;
+  --review-subtle: rgba(168, 85, 247, 0.1);
+  --review-muted: rgba(168, 85, 247, 0.18);
+  --review-foreground: #2e1065;
+
+  /* -------------------------------------------------------
+     Neutral
+     ------------------------------------------------------- */
+
+  --neutral: #94a3b8;
+  --neutral-subtle: #111827;
+  --neutral-muted: #1e293b;
+
+  /* -------------------------------------------------------
+     Data visualization
+     ------------------------------------------------------- */
+
+  --chart-blue: #60a5fa;
+  --chart-cyan: #22d3ee;
+  --chart-green: #34d399;
+  --chart-amber: #fbbf24;
+  --chart-red: #f87171;
+  --chart-purple: #c084fc;
+  --chart-slate: #64748b;
+
+  /* -------------------------------------------------------
+     Shadows
+     ------------------------------------------------------- */
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.3);
+
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+
+  --radius-draftly: var(--radius);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(
+      circle at 12% 10%,
+      rgba(81, 58, 255, 0.13),
+      transparent 28rem
+    ),
+    radial-gradient(
+      circle at 84% 14%,
+      rgba(53, 218, 210, 0.14),
+      transparent 26rem
+    ),
+    var(--background);
+  color: var(--foreground);
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.container-draftly {
+  width: min(1110px, calc(100% - 40px));
+  margin-inline: auto;
+}
+
+.section {
+  padding-block: 34px;
+}
+
+.section-small {
+  padding-block: 26px;
+}
+
+.eyebrow {
+  font-size: 0.68rem;
+  line-height: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.display-heading {
+  font-size: clamp(3.1rem, 6.2vw, 5.35rem);
+  line-height: 1.03;
+  letter-spacing: -0.055em;
+  font-weight: 800;
+}
+
+.section-heading {
+  font-size: clamp(1.75rem, 3vw, 3.05rem);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  font-weight: 800;
+}
+
+.body-large {
+  font-size: clamp(1rem, 1.35vw, 1.125rem);
+  line-height: 1.75;
+}
+
+.draftly-card {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 18px 45px rgba(15, 25, 60, 0.08);
+}
+
+.dot-field {
+  background-image: radial-gradient(
+    circle,
+    rgba(67, 56, 242, 0.2) 1px,
+    transparent 1.4px
+  );
+  background-size: 12px 12px;
+}
+
+.hero-dot-field-left,
+.hero-dot-field-right {
+  background-size:
+    auto,
+    12px 12px;
+}
+
+.hero-dot-field-left {
+  background-image:
+    radial-gradient(circle at 0 54%, rgba(99, 82, 255, 0.2), transparent 72%),
+    radial-gradient(circle, rgba(67, 56, 242, 0.2) 1px, transparent 1.4px);
+}
+
+.hero-dot-field-right {
+  background-image:
+    radial-gradient(
+      circle at 100% 54%,
+      rgba(99, 82, 255, 0.16),
+      transparent 72%
+    ),
+    radial-gradient(circle, rgba(67, 56, 242, 0.2) 1px, transparent 1.4px);
+}
+
+.soft-panel {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 20px 55px rgba(22, 34, 78, 0.06);
+}
+
+.footer-dark {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      circle at 78% 18%,
+      rgba(67, 56, 242, 0.26),
+      transparent 28rem
+    ),
+    linear-gradient(135deg, #081022 0%, #0a1430 52%, #091126 100%);
+}
+
+.flow-connector,
+.flow-arrow-head {
+  fill: none;
+  stroke: var(--primary);
+  opacity: 0.76;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+  vector-effect: non-scaling-stroke;
+}
+
+.flow-connector {
+  stroke-dasharray: 1 4.5;
+}
+
+@media (max-width: 768px) {
+  .container-draftly {
+    width: min(100% - 32px, 1180px);
+  }
+
+  .section {
+    padding-block: 80px;
+  }
+
+  .section-small {
+    padding-block: 56px;
+  }
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    min-height: 100%;
+    background: var(--background);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family:
+      "Inter",
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  img,
+  svg {
+    display: block;
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family:
+      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+      monospace;
+  }
+}
+
+/* =========================================================
+   4. TEXT SELECTION
+   ========================================================= */
+
+::selection {
+  background: rgba(59, 130, 246, 0.25);
+  color: var(--foreground);
+}
+
+/* =========================================================
+   5. SCROLLBARS
+   ========================================================= */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--foreground-subtle);
+}
+
+/* =========================================================
+   6. FOCUS STATES
+   ========================================================= */
+
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+}
+
+/* =========================================================
+   7. DRAFTLY APPLICATION SHELL
+   ========================================================= */
+
+.draftly-shell {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.draftly-sidebar {
+  width: var(--sidebar-width);
+  background: var(--sidebar-background);
+  border-right: 1px solid var(--sidebar-border);
+}
+
+.draftly-topbar {
+  height: var(--topbar-height);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.draftly-content {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+}
+
+/* =========================================================
+   8. PANELS / CARDS
+   ========================================================= */
+
+.draftly-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.draftly-panel-raised {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.draftly-panel-interactive {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  transition:
+    background var(--transition-normal),
+    border-color var(--transition-normal),
+    box-shadow var(--transition-normal);
+}
+
+.draftly-panel-interactive:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+}
+
+/* =========================================================
+   9. TECHNICAL SURFACES
+   ========================================================= */
+
+.technical-surface {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.technical-border {
+  border: 1px solid var(--border);
+}
+
+.technical-divider {
+  border-color: var(--border);
+}
+
+.technical-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--border) 35%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--border) 35%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 24px 24px;
+}
+
+/* =========================================================
+   10. NAVIGATION
+   ========================================================= */
+
+.draftly-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--foreground-muted);
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.draftly-nav-item:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+
+.draftly-nav-item[data-active="true"] {
+  background: var(--sidebar-active);
+  color: var(--sidebar-active-text);
+}
+
+/* =========================================================
+   11. INPUTS
+   ========================================================= */
+
+.draftly-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  background: var(--surface-muted);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.draftly-input::placeholder {
+  color: var(--foreground-subtle);
+}
+
+.draftly-input:hover {
+  border-color: var(--border-hover);
+}
+
+.draftly-input:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+  outline: none;
+}
+
+.draftly-select {
+  min-height: 34px;
+  padding: 5px 30px 5px 9px;
+  background: var(--surface-muted);
+  color: var(--foreground-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+/* =========================================================
+   12. BUTTONS
+   ========================================================= */
+
+.draftly-button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 13px;
+  background: var(--brand);
+  color: var(--brand-foreground);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  transition:
+    background var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.draftly-button-primary:hover {
+  background: var(--brand-hover);
+}
+
+.draftly-button-primary:active {
+  background: var(--brand-active);
+  transform: translateY(1px);
+}
+
+.draftly-button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 13px;
+  background: var(--surface);
+  color: var(--foreground-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.draftly-button-secondary:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+  color: var(--foreground);
+}
+
+.draftly-button-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 9px;
+  background: transparent;
+  color: var(--foreground-muted);
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.draftly-button-ghost:hover {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+
+/* =========================================================
+   13. STATUS BADGES
+   ========================================================= */
+
+.draftly-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.draftly-badge-success {
+  background: var(--success-subtle);
+  color: var(--success);
+}
+
+.draftly-badge-warning {
+  background: var(--warning-subtle);
+  color: var(--warning);
+}
+
+.draftly-badge-error {
+  background: var(--error-subtle);
+  color: var(--error);
+}
+
+.draftly-badge-review {
+  background: var(--review-subtle);
+  color: var(--review);
+}
+
+.draftly-badge-info {
+  background: var(--brand-subtle);
+  color: var(--brand);
+}
+
+.draftly-badge-neutral {
+  background: var(--neutral-muted);
+  color: var(--neutral);
+}
+
+/* =========================================================
+   14. STATUS DOTS
+   ========================================================= */
+
+.status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot-success {
+  background: var(--success);
+}
+
+.status-dot-warning {
+  background: var(--warning);
+}
+
+.status-dot-error {
+  background: var(--error);
+}
+
+.status-dot-review {
+  background: var(--review);
+}
+
+.status-dot-info {
+  background: var(--brand);
+}
+
+.status-dot-neutral {
+  background: var(--neutral);
+}
+
+/* =========================================================
+   15. PULSE INDICATOR
+   ========================================================= */
+
+.status-pulse {
+  position: relative;
+}
+
+.status-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  animation: draftly-pulse 2s ease-out infinite;
+}
+
+@keyframes draftly-pulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.45;
+  }
+
+  70%,
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* =========================================================
+   16. PROGRESS
+   ========================================================= */
+
+.draftly-progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-full);
+}
+
+.draftly-progress-value {
+  height: 100%;
+  background: var(--brand);
+  border-radius: inherit;
+  transition: width 400ms ease;
+}
+
+.draftly-progress-success .draftly-progress-value {
+  background: var(--success);
+}
+
+.draftly-progress-warning .draftly-progress-value {
+  background: var(--warning);
+}
+
+.draftly-progress-error .draftly-progress-value {
+  background: var(--error);
+}
+
+/* =========================================================
+   17. METRIC VALUES
+   ========================================================= */
+
+.metric-value {
+  color: var(--foreground);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.metric-label {
+  color: var(--foreground-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.metric-meta {
+  margin-top: 2px;
+  color: var(--foreground-subtle);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+}
+
+/* =========================================================
+   18. MONOSPACE / TECHNICAL DATA
+   ========================================================= */
+
+.mono {
+  font-family:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+}
+
+.technical-text {
+  font-family:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+  font-size: 11px;
+  letter-spacing: -0.01em;
+}
+
+.event-source {
+  color: var(--foreground-subtle);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* =========================================================
+   19. TABLES
+   ========================================================= */
+
+.draftly-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.draftly-table th {
+  padding: 9px 12px;
+  background: var(--surface-subtle);
+  color: var(--foreground-muted);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.draftly-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--foreground-secondary);
+}
+
+.draftly-table tbody tr {
+  transition: background var(--transition-fast);
+}
+
+.draftly-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+/* =========================================================
+   20. TIMELINES
+   ========================================================= */
+
+.draftly-timeline {
+  position: relative;
+}
+
+.draftly-timeline::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 5px;
+  width: 1px;
+  background: var(--border);
+}
+
+.draftly-timeline-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+}
+
+.draftly-timeline-dot {
+  position: relative;
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  margin-top: 4px;
+  background: var(--surface);
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+}
+
+/* =========================================================
+   21. DIVIDERS
+   ========================================================= */
+
+.draftly-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+}
+
+.draftly-divider-subtle {
+  width: 100%;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* =========================================================
+   22. TOOLTIPS
+   ========================================================= */
+
+.draftly-tooltip {
+  position: absolute;
+  z-index: 100;
+  padding: 5px 8px;
+  background: #020617;
+  color: #f8fafc;
+  border: 1px solid #1e293b;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* =========================================================
+   23. CODE BLOCKS
+   ========================================================= */
+
+.draftly-code {
+  overflow-x: auto;
+  padding: 14px;
+  background: var(--surface-muted);
+  color: var(--foreground-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-family:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* =========================================================
+   24. SEARCH
+   ========================================================= */
+
+.draftly-search {
+  position: relative;
+}
+
+.draftly-search input {
+  padding-left: 34px;
+  padding-right: 36px;
+}
+
+.draftly-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--foreground-subtle);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.draftly-search-shortcut {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  padding: 1px 5px;
+  color: var(--foreground-subtle);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  transform: translateY(-50%);
+}
+
+/* =========================================================
+   25. EMPTY STATES
+   ========================================================= */
+
+.draftly-empty-state {
+  display: flex;
+  min-height: 160px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--foreground-muted);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+/* =========================================================
+   26. ATTENTION STATES
+   ========================================================= */
+
+.attention-success {
+  background: var(--success-subtle);
+  border-color: color-mix(in srgb, var(--success) 20%, transparent);
+}
+
+.attention-warning {
+  background: var(--warning-subtle);
+  border-color: color-mix(in srgb, var(--warning) 20%, transparent);
+}
+
+.attention-error {
+  background: var(--error-subtle);
+  border-color: color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+.attention-review {
+  background: var(--review-subtle);
+  border-color: color-mix(in srgb, var(--review) 20%, transparent);
+}
+
+/* =========================================================
+   27. DIVIDE UTILITIES
+   ========================================================= */
+
+.draftly-divide-y > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.draftly-divide-x > * + * {
+  border-left: 1px solid var(--border);
+}
+
+/* =========================================================
+   28. SUBTLE HOVER INTERACTIONS
+   ========================================================= */
+
+.interactive {
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.interactive:hover {
+  background: var(--surface-hover);
+}
+
+.interactive:active {
+  transform: translateY(1px);
+}
+
+/* =========================================================
+   29. LOADING
+   ========================================================= */
+
+.draftly-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-md);
+}
+
+.draftly-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--foreground) 5%, transparent),
+    transparent
+  );
+  animation: draftly-skeleton 1.5s infinite;
+}
+
+@keyframes draftly-skeleton {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* =========================================================
+   30. SPARKLINE
+   ========================================================= */
+
+.draftly-sparkline {
+  width: 100%;
+  height: 32px;
+}
+
+.draftly-sparkline-success {
+  color: var(--chart-green);
+}
+
+.draftly-sparkline-warning {
+  color: var(--chart-amber);
+}
+
+.draftly-sparkline-error {
+  color: var(--chart-red);
+}
+
+.draftly-sparkline-info {
+  color: var(--chart-blue);
+}
+
+/* =========================================================
+   31. GRADIENTS — USE SPARINGLY
+   ========================================================= */
+
+/*
+  Draftly should NOT look like a generic AI SaaS product.
+  Gradients are therefore intentionally restrained.
+*/
+
+.draftly-brand-glow {
+  background: radial-gradient(
+    circle at 50% 0%,
+    rgba(59, 130, 246, 0.08),
+    transparent 55%
+  );
+}
+
+.dark .draftly-brand-glow {
+  background: radial-gradient(
+    circle at 50% 0%,
+    rgba(59, 130, 246, 0.1),
+    transparent 55%
+  );
+}
+
+/* =========================================================
+   32. MOBILE
+   ========================================================= */
+
+@media (max-width: 1024px) {
+  :root {
+    --sidebar-width: 224px;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --topbar-height: 56px;
+  }
+
+  .draftly-content {
+    padding-inline: 16px;
+  }
+
+  .draftly-sidebar {
+    width: 272px;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 13px;
+  }
+
+  .draftly-panel {
+    border-radius: var(--radius-md);
+  }
+
+  .metric-value {
+    font-size: 18px;
+  }
+}
+
+/* =========================================================
+   33. REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* =========================================================
+   34. DARK MODE — SYSTEM FALLBACK
+   ========================================================= */
+
+/*
+  If the application has not explicitly selected a theme,
+  respect the operating system preference.
+*/
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light) {
+    color-scheme: dark;
+  }
+}
+
+/* =========================================================
+   35. PRINT
+   ========================================================= */
+
+@media print {
+  .draftly-sidebar,
+  .draftly-topbar,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .draftly-panel {
+    border-color: #d1d5db !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+}
