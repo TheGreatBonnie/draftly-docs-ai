@@ -7,6 +7,3 @@
 [submodule "draftly-docs-agent"]
 	path = draftly-docs-agent
 	url = https://github.com/TheGreatBonnie/draftly-ai-docs-agent.git
-[submodule "draftly-web"]
-	path = draftly-web
-	url = https://github.com/TheGreatBonnie/draftly-docs-ai.git
